@@ -370,38 +370,48 @@
 
   <!-- ===== 核心 JavaScript 引擎（支援美股 USD / 港股 HKD / 台股 TWD） ===== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
-    import {
-      getAuth, GoogleAuthProvider, OAuthProvider,
-      signInWithPopup, signOut, onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
-    import {
-      getFirestore, doc, setDoc, getDoc, collection, getDocs
-    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+      import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-    // 如已設定 Firebase 專案，請填入你的真實設定；留空時仍可正常使用本機存檔與排行榜
-    const firebaseConfig = {
-      apiKey: "",
-      authDomain: "",
-      projectId: "",
-      storageBucket: "",
-      messagingSenderId: "",
-      appId: ""
-    };
+  const SUPABASE_URL = "https://eyjkaundlynkqbeypxfp.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_X4-sPjUkY5jFRZqotLabGw_FiyzTgKN";
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let firebaseAuth = null;
-    let firestoreDb = null;
-    const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+  window.fetchCloudLeaderboard = async function () {
+    const { data, error } = await supabase
+      .from("players")
+      .select("id, name, us_equity, hk_equity, tw_equity, save_data, updated_at")
+      .order("updated_at", { ascending: false });
 
-    if (isFirebaseConfigured) {
-      try {
-        const fbApp = initializeApp(firebaseConfig);
-        firebaseAuth = getAuth(fbApp);
-        firestoreDb = getFirestore(fbApp);
-      } catch (e) {
-        console.warn('Firebase 初始化略過:', e);
-      }
+    if (error) {
+      console.error("讀取雲端排行榜失敗：", error);
+      return [];
     }
+    return data || [];
+  };
+
+  window.pushCloudPlayerSave = async function (playerPayload) {
+    const { data, error } = await supabase
+      .from("players")
+      .upsert(
+        {
+          id: playerPayload.id,
+          name: playerPayload.name,
+          us_equity: playerPayload.us_equity ?? 50000,
+          hk_equity: playerPayload.hk_equity ?? 200000,
+          tw_equity: playerPayload.tw_equity ?? 500000,
+          save_data: playerPayload.save_data ?? null,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "id" }
+      )
+      .select();
+
+    if (error) {
+      console.error("寫入雲端排行榜失敗：", error);
+      return null;
+    }
+    return data?.[0] ?? null;
+  };
 
     const MARKET_CONFIG = {
       US: {
