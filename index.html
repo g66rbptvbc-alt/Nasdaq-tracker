@@ -1,475 +1,685 @@
-// ===== 初始設定與預設股票清單 =====
-const INITIAL_CASH = 50000;
-const DEFAULT_STOCKS = [
-  { symbol: 'NVDA', name: 'NVIDIA Corp.', price: 138.50, prevClose: 136.20 },
-  { symbol: 'AAPL', name: 'Apple Inc.', price: 229.80, prevClose: 228.10 },
-  { symbol: 'MSFT', name: 'Microsoft Corp.', price: 428.40, prevClose: 425.00 },
-  { symbol: 'TSLA', name: 'Tesla Inc.', price: 352.60, prevClose: 345.00 },
-  { symbol: 'AMZN', name: 'Amazon.com Inc.', price: 210.20, prevClose: 208.50 },
-  { symbol: 'META', name: 'Meta Platforms', price: 592.30, prevClose: 589.00 },
-  { symbol: 'GOOGL', name: 'Alphabet Inc.', price: 176.40, prevClose: 175.10 }
-];
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NASDAQ Pro Simulator - 隨機開市模擬 & Finnhub 實時交易</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes flashUp { 0% { background-color: rgba(16, 185, 129, 0.35); } 100% { background-color: transparent; } }
+    @keyframes flashDown { 0% { background-color: rgba(244, 63, 94, 0.35); } 100% { background-color: transparent; } }
+    .flash-up { animation: flashUp 0.5s ease-out; }
+    .flash-down { animation: flashDown 0.5s ease-out; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-blue-600">
 
-let stocks = JSON.parse(JSON.stringify(DEFAULT_STOCKS));
-let selectedSymbol = 'NVDA';
-let orderSide = 'LONG';
-let cash = INITIAL_CASH;
-let positions = [];
-let pendingOrders = [];
-let tradeHistory = [];
-let isLiveMode = false;
-let isBankrupt = false;
-let apiKey = '';
-let ws = null;
-let simTimer = null;
+  <!-- 頂部儀表板 -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- 品牌與模擬模式按鈕 -->
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="text-lg font-bold tracking-tight text-white">NASDAQ <span class="text-blue-400">SIM</span></span>
+        <button id="random-sim-btn" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 border border-amber-500/40 cursor-pointer transition">
+          🎲 隨機 7 天內開市模擬
+        </button>
+        <span id="mode-clock" class="text-xs font-mono text-slate-300 bg-slate-800/80 px-2.5 py-1 rounded border border-slate-700">
+          尚未開始模擬
+        </span>
+      </div>
 
-// ===== DOM 元素 =====
-const el = {
-  statusBadge: document.getElementById('status-badge'),
-  equityVal: document.getElementById('equity-val'),
-  cashVal: document.getElementById('cash-val'),
-  unrealizedVal: document.getElementById('unrealized-val'),
-  roiVal: document.getElementById('roi-val'),
-  apiKeyInput: document.getElementById('api-key-input'),
-  connectBtn: document.getElementById('connect-btn'),
-  resetBtn: document.getElementById('reset-btn'),
-  addTickerForm: document.getElementById('add-ticker-form'),
-  newTicker: document.getElementById('new-ticker'),
-  marketBody: document.getElementById('market-body'),
-  positionsBody: document.getElementById('positions-body'),
-  orderSymbol: document.getElementById('order-symbol'),
-  orderName: document.getElementById('order-name'),
-  orderPrice: document.getElementById('order-price'),
-  sideLong: document.getElementById('side-long'),
-  sideShort: document.getElementById('side-short'),
-  orderType: document.getElementById('order-type'),
-  leverage: document.getElementById('leverage'),
-  limitPriceWrap: document.getElementById('limit-price-wrap'),
-  limitPrice: document.getElementById('limit-price'),
-  maxSharesHint: document.getElementById('max-shares-hint'),
-  orderQty: document.getElementById('order-qty'),
-  submitOrderBtn: document.getElementById('submit-order-btn'),
-  pendingOrders: document.getElementById('pending-orders'),
-  tradeHistory: document.getElementById('trade-history'),
-  bankruptModal: document.getElementById('bankrupt-modal'),
-  bankruptStats: document.getElementById('bankrupt-stats'),
-  restartBtn: document.getElementById('restart-btn')
-};
+      <!-- 帳戶資產數據 -->
+      <div class="flex flex-wrap items-center gap-5 text-sm font-mono">
+        <div>
+          <span class="text-slate-400 text-[11px] block">總淨值 (Equity)</span>
+          <span id="equity-val" class="text-base font-bold text-white">$50,000.00</span>
+        </div>
+        <div>
+          <span class="text-slate-400 text-[11px] block">可用現金 (Cash)</span>
+          <span id="cash-val" class="text-sm text-slate-200">$50,000.00</span>
+        </div>
+        <div>
+          <span class="text-slate-400 text-[11px] block">未實現損益</span>
+          <span id="unrealized-val" class="text-sm text-slate-300">$0.00</span>
+        </div>
+        <div>
+          <span class="text-slate-400 text-[11px] block">總報酬率</span>
+          <span id="roi-val" class="text-sm text-slate-300">0.00%</span>
+        </div>
+      </div>
 
-const fmtMoney = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      <!-- Finnhub API 連線與重置 -->
+      <div class="flex items-center gap-2">
+        <input id="api-key-input" type="password" placeholder="貼上 Finnhub API Key"
+          class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs w-44 focus:outline-none focus:border-blue-500" />
+        <button id="connect-btn" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-medium px-3 py-1.5 rounded transition">
+          連線實時
+        </button>
+        <button id="reset-btn" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-1.5 rounded border border-slate-700 transition">
+          重置
+        </button>
+      </div>
+    </div>
+  </header>
 
-// ===== 1. Finnhub API 連線代碼 =====
-async function fetchFinnhubQuote(symbol, key) {
-  const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(key)}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return await res.json();
-}
+  <!-- 主體區域 -->
+  <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-async function connectFinnhub() {
-  const key = el.apiKeyInput.value.trim();
-  if (!key) {
-    alert('請先貼上你嘅 Finnhub API Key！');
-    return;
-  }
+    <!-- 左側：報價清單與持倉 -->
+    <section class="lg:col-span-7 space-y-4">
+      <div class="flex justify-between items-center">
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">納斯達克報價 (點擊選股)</h2>
+        <form id="add-ticker-form" class="flex gap-2">
+          <input id="new-ticker" type="text" placeholder="新增代號 (如 AMD)"
+            class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-xs uppercase w-36 focus:outline-none focus:border-blue-500" />
+          <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-xs px-3 py-1 rounded">新增</button>
+        </form>
+      </div>
 
-  el.connectBtn.textContent = '連線中...';
-  el.connectBtn.disabled = true;
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-800/60 text-xs text-slate-400">
+            <tr>
+              <th class="px-4 py-3">代號</th>
+              <th class="px-4 py-3 text-right">最新價</th>
+              <th class="px-4 py-3 text-right">買一 / 賣一</th>
+              <th class="px-4 py-3 text-right">漲跌幅</th>
+            </tr>
+          </thead>
+          <tbody id="market-body" class="divide-y divide-slate-800 font-mono"></tbody>
+        </table>
+      </div>
 
-  try {
-    // 先用第一隻股票測試 API Key 是否有效，並載入最新報價（即使休市亦有收市價）
-    const testQuote = await fetchFinnhubQuote(stocks[0].symbol, key);
-    if (!testQuote || testQuote.c === undefined || (testQuote.c === 0 && testQuote.pc === 0)) {
-      throw new Error('無效嘅 API Key 或暫無報價數據');
-    }
+      <!-- 當前持倉 -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <h3 class="text-sm font-semibold text-slate-300 mb-3">當前持倉 (Positions)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="pb-2">代號/方向</th>
+                <th class="pb-2 text-right">股數</th>
+                <th class="pb-2 text-right">開倉均價</th>
+                <th class="pb-2 text-right">保證金</th>
+                <th class="pb-2 text-right">未實現損益</th>
+                <th class="pb-2 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="positions-body" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-    apiKey = key;
-    isLiveMode = true;
-    stopSimulation();
+    <!-- 右側：下單與紀錄 -->
+    <section class="lg:col-span-5 space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex justify-between items-center mb-4">
+          <div>
+            <span id="order-symbol" class="text-2xl font-bold text-white">NVDA</span>
+            <span id="order-name" class="text-xs text-slate-400 ml-2">NVIDIA Corp.</span>
+          </div>
+          <div class="text-right font-mono">
+            <div id="order-price" class="text-xl font-bold text-white">$0.00</div>
+            <div class="text-[11px] text-slate-400">手續費: $0.005/股 (最低 $1)</div>
+          </div>
+        </div>
 
-    // 批量取得所有股票最新價
-    for (const s of stocks) {
-      try {
-        const q = await fetchFinnhubQuote(s.symbol, apiKey);
-        if (q && q.c > 0) {
-          s.price = q.c;
-          s.prevClose = q.pc || q.c;
-        }
-      } catch (e) {
-        console.warn(`讀取 ${s.symbol} 失敗`, e);
-      }
-    }
+        <div class="grid grid-cols-2 gap-2 mb-4">
+          <button id="side-long" class="py-2 rounded-lg text-sm font-bold bg-emerald-600 text-white">做多 (Buy / Long)</button>
+          <button id="side-short" class="py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white">做空 (Sell / Short)</button>
+        </div>
 
-    // 建立 Finnhub WebSocket 即時串流連線
-    if (ws) ws.close();
-    ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(apiKey)}`);
+        <div class="grid grid-cols-2 gap-3 mb-4 text-xs">
+          <div>
+            <label class="text-slate-400 block mb-1">委託類型</label>
+            <select id="order-type" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-2 text-white">
+              <option value="MARKET">市價單 (Market)</option>
+              <option value="LIMIT">限價單 (Limit)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">槓桿倍數 (Margin)</label>
+            <select id="leverage" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-2 text-white">
+              <option value="1">1x (無槓桿)</option>
+              <option value="2">2x (標準融資)</option>
+              <option value="5">5x (高風險日內)</option>
+            </select>
+          </div>
+        </div>
 
-    ws.onopen = () => {
-      stocks.forEach(s => {
-        ws.send(JSON.stringify({ type: 'subscribe', symbol: s.symbol }));
-      });
-      el.statusBadge.textContent = '實時行情 (Finnhub)';
-      el.statusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        <div id="limit-price-wrap" class="mb-4 hidden">
+          <label class="text-xs text-slate-400 block mb-1">限價價格 (USD)</label>
+          <input id="limit-price" type="number" step="0.01" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm font-mono text-white" />
+        </div>
+
+        <div class="mb-4">
+          <div class="flex justify-between text-xs text-slate-400 mb-1">
+            <span>交易股數 (Shares)</span>
+            <span id="max-shares-hint">所需保證金: $0.00</span>
+          </div>
+          <input id="order-qty" type="number" min="1" step="1" value="50"
+            class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <button id="submit-order-btn" class="w-full py-3 rounded-lg font-bold text-sm bg-emerald-600 hover:bg-emerald-500 transition">
+          確認下單
+        </button>
+      </div>
+
+      <!-- 掛單與紀錄 -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <h3 class="text-sm font-semibold text-slate-300 mb-2">委託掛單 (Pending Orders)</h3>
+        <div id="pending-orders" class="space-y-2 text-xs font-mono text-slate-400 mb-4">無掛單</div>
+
+        <h3 class="text-sm font-semibold text-slate-300 mb-2 pt-3 border-t border-slate-800">最近成交紀錄</h3>
+        <div id="trade-history" class="space-y-1.5 text-xs font-mono max-h-48 overflow-y-auto text-slate-400">尚無交易紀錄</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 破產結算彈窗 -->
+  <div id="bankrupt-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border-2 border-rose-600 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl">
+      <div class="text-rose-500 text-5xl font-black mb-2">BANKRUPT</div>
+      <h2 class="text-xl font-bold text-white mb-2">帳戶總淨值歸零 — 強制清算</h2>
+      <p class="text-sm text-slate-400 mb-6">你的總淨值已跌至 $0.00 以下，所有持倉與掛單已被系統強制平倉。</p>
+      <div id="bankrupt-stats" class="bg-slate-950 rounded-lg p-4 mb-6 text-sm font-mono text-left space-y-1"></div>
+      <button id="restart-btn" class="w-full py-3 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-lg transition">
+        重新開戶 ($50,000 初始資金)
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== 全新 JavaScript 核心引擎 ===== -->
+  <script>
+    const INITIAL_CASH = 50000;
+    const DEFAULT_STOCKS = [
+      { symbol: 'NVDA', name: 'NVIDIA Corp.', price: 138.50, prevClose: 136.20 },
+      { symbol: 'AAPL', name: 'Apple Inc.', price: 229.80, prevClose: 228.10 },
+      { symbol: 'MSFT', name: 'Microsoft Corp.', price: 428.40, prevClose: 425.00 },
+      { symbol: 'TSLA', name: 'Tesla Inc.', price: 352.60, prevClose: 345.00 },
+      { symbol: 'AMZN', name: 'Amazon.com Inc.', price: 210.20, prevClose: 208.50 },
+      { symbol: 'META', name: 'Meta Platforms', price: 592.30, prevClose: 589.00 },
+      { symbol: 'GOOGL', name: 'Alphabet Inc.', price: 176.40, prevClose: 175.10 }
+    ];
+
+    // 系統狀態
+    let stocks = JSON.parse(JSON.stringify(DEFAULT_STOCKS));
+    let selectedSymbol = 'NVDA';
+    let orderSide = 'LONG';
+    let cash = INITIAL_CASH;
+    let positions = [];
+    let pendingOrders = [];
+    let tradeHistory = [];
+    let mode = 'SIM'; // 'SIM' 或 'LIVE'
+    let isBankrupt = false;
+    let apiKey = '';
+    let ws = null;
+    let simTimer = null;
+    let simDateTime = null;
+
+    // DOM 節點
+    const el = {
+      randomSimBtn: document.getElementById('random-sim-btn'),
+      modeClock: document.getElementById('mode-clock'),
+      equityVal: document.getElementById('equity-val'),
+      cashVal: document.getElementById('cash-val'),
+      unrealizedVal: document.getElementById('unrealized-val'),
+      roiVal: document.getElementById('roi-val'),
+      apiKeyInput: document.getElementById('api-key-input'),
+      connectBtn: document.getElementById('connect-btn'),
+      resetBtn: document.getElementById('reset-btn'),
+      addTickerForm: document.getElementById('add-ticker-form'),
+      newTicker: document.getElementById('new-ticker'),
+      marketBody: document.getElementById('market-body'),
+      positionsBody: document.getElementById('positions-body'),
+      orderSymbol: document.getElementById('order-symbol'),
+      orderName: document.getElementById('order-name'),
+      orderPrice: document.getElementById('order-price'),
+      sideLong: document.getElementById('side-long'),
+      sideShort: document.getElementById('side-short'),
+      orderType: document.getElementById('order-type'),
+      leverage: document.getElementById('leverage'),
+      limitPriceWrap: document.getElementById('limit-price-wrap'),
+      limitPrice: document.getElementById('limit-price'),
+      maxSharesHint: document.getElementById('max-shares-hint'),
+      orderQty: document.getElementById('order-qty'),
+      submitOrderBtn: document.getElementById('submit-order-btn'),
+      pendingOrders: document.getElementById('pending-orders'),
+      tradeHistory: document.getElementById('trade-history'),
+      bankruptModal: document.getElementById('bankrupt-modal'),
+      bankruptStats: document.getElementById('bankrupt-stats'),
+      restartBtn: document.getElementById('restart-btn')
     };
 
-    ws.onmessage = (event) => {
-      const msg = JSON.parse(event.data);
-      if (msg.type === 'trade' && Array.isArray(msg.data)) {
-        msg.data.forEach(trade => {
-          const stock = stocks.find(s => s.symbol === trade.s);
-          if (stock && trade.p > 0) {
-            const oldPrice = stock.price;
-            stock.price = trade.p;
-            updateRowFlash(stock.symbol, stock.price - oldPrice);
+    const fmtMoney = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // ===== 模組 1：隨機 7 天內納斯達克開市模擬 =====
+    function startRandom7DaySim() {
+      // 切換為模擬模式並斷開 WebSocket
+      mode = 'SIM';
+      if (ws) { ws.close(); ws = null; }
+
+      // 找出過去 7 天內的美股交易日（週一至週五）
+      const tradingDays = [];
+      const now = new Date();
+      for (let i = 1; i <= 7; i++) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const day = d.getDay();
+        if (day !== 0 && day !== 6) tradingDays.push(d);
+      }
+
+      // 隨機挑選一天，設定為納斯達克開市時間 09:30:00
+      const chosen = tradingDays[Math.floor(Math.random() * tradingDays.length)];
+      chosen.setHours(9, 30, 0, 0);
+      simDateTime = chosen;
+
+      // 每次重新開市模擬時，給予一點隨機開盤跳空
+      stocks.forEach(s => {
+        const gap = 1 + (Math.random() - 0.5) * 0.02;
+        s.prevClose = +(s.price).toFixed(2);
+        s.price = +(s.price * gap).toFixed(2);
+      });
+
+      el.randomSimBtn.textContent = '🎲 重新隨機 7 天開市';
+      el.randomSimBtn.className = 'text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 border border-amber-500/40 cursor-pointer transition';
+      updateSimClock();
+      runSimLoop();
+      renderAll();
+    }
+
+    function updateSimClock() {
+      if (!simDateTime) return;
+      const y = simDateTime.getFullYear();
+      const m = String(simDateTime.getMonth() + 1).padStart(2, '0');
+      const d = String(simDateTime.getDate()).padStart(2, '0');
+      const hh = String(simDateTime.getHours()).padStart(2, '0');
+      const mm = String(simDateTime.getMinutes()).padStart(2, '0');
+      const ss = String(simDateTime.getSeconds()).padStart(2, '0');
+      el.modeClock.textContent = `模擬開市 (美東): ${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+    }
+
+    function runSimLoop() {
+      stopSimLoop();
+      simTimer = setInterval(() => {
+        if (mode !== 'SIM' || isBankrupt) return;
+
+        // 模擬時間每次推進 15 秒，到 16:00 收市自動暫停
+        if (simDateTime) {
+          simDateTime.setSeconds(simDateTime.getSeconds() + 15);
+          if (simDateTime.getHours() >= 16) {
+            el.modeClock.textContent += ' (已收市)';
+            stopSimLoop();
+            return;
           }
+          updateSimClock();
+        }
+
+        // 模擬股價隨機波動
+        stocks.forEach(s => {
+          const pct = (Math.random() - 0.498) * 0.0045;
+          const oldPrice = s.price;
+          s.price = Math.max(1, +(s.price * (1 + pct)).toFixed(2));
+          flashRow(s.symbol, s.price - oldPrice);
         });
+
         checkPendingOrders();
         renderAll();
+      }, 1500);
+    }
+
+    function stopSimLoop() {
+      if (simTimer) { clearInterval(simTimer); simTimer = null; }
+    }
+
+    // ===== 模組 2：Finnhub API 實時行情 =====
+    async function fetchFinnhubQuote(symbol, key) {
+      const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(key)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    }
+
+    async function connectFinnhub() {
+      const key = el.apiKeyInput.value.trim();
+      if (!key) return alert('請先輸入你的 Finnhub API Key！');
+
+      el.connectBtn.textContent = '連線中...';
+      el.connectBtn.disabled = true;
+
+      try {
+        const test = await fetchFinnhubQuote(stocks[0].symbol, key);
+        if (!test || test.c === undefined || (test.c === 0 && test.pc === 0)) {
+          throw new Error('無效的 API Key 或目前無法讀取報價');
+        }
+
+        apiKey = key;
+        mode = 'LIVE';
+        stopSimLoop();
+
+        // 批次抓一次最新報價（休市時也會顯示最新收市價）
+        for (const s of stocks) {
+          try {
+            const q = await fetchFinnhubQuote(s.symbol, apiKey);
+            if (q && q.c > 0) {
+              s.price = q.c;
+              s.prevClose = q.pc || q.c;
+            }
+          } catch (e) { console.warn(s.symbol, e); }
+        }
+
+        // 開啟 WebSocket 實時串流
+        if (ws) ws.close();
+        ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(apiKey)}`);
+
+        ws.onopen = () => {
+          stocks.forEach(s => ws.send(JSON.stringify({ type: 'subscribe', symbol: s.symbol })));
+          el.modeClock.textContent = '🟢 Finnhub 實時行情已連線';
+          el.randomSimBtn.textContent = '🎲 切回 7 天開市模擬';
+        };
+
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'trade' && Array.isArray(msg.data)) {
+            msg.data.forEach(t => {
+              const stock = stocks.find(s => s.symbol === t.s);
+              if (stock && t.p > 0) {
+                const oldPrice = stock.price;
+                stock.price = t.p;
+                flashRow(stock.symbol, stock.price - oldPrice);
+              }
+            });
+            checkPendingOrders();
+            renderAll();
+          }
+        };
+
+        ws.onerror = () => {
+          el.modeClock.textContent = '🔴 Finnhub 連線異常';
+        };
+
+        renderAll();
+      } catch (err) {
+        alert('Finnhub 連線失敗：' + err.message);
+      } finally {
+        el.connectBtn.textContent = '連線實時';
+        el.connectBtn.disabled = false;
       }
+    }
+
+    // ===== 模組 3：交易與帳務邏輯 =====
+    function flashRow(symbol, diff) {
+      const row = document.getElementById(`row-${symbol}`);
+      if (!row || diff === 0) return;
+      row.classList.remove('flash-up', 'flash-down');
+      void row.offsetWidth;
+      row.classList.add(diff > 0 ? 'flash-up' : 'flash-down');
+    }
+
+    function calcUnrealizedPnL(pos) {
+      const stock = stocks.find(s => s.symbol === pos.symbol);
+      if (!stock) return 0;
+      const diff = pos.side === 'LONG' ? (stock.price - pos.entryPrice) : (pos.entryPrice - stock.price);
+      return diff * pos.qty;
+    }
+
+    function getAccountMetrics() {
+      let totalMargin = 0, totalUnrealized = 0;
+      positions.forEach(p => {
+        totalMargin += p.margin;
+        totalUnrealized += calcUnrealizedPnL(p);
+      });
+      const equity = cash + totalMargin + totalUnrealized;
+      const roi = ((equity - INITIAL_CASH) / INITIAL_CASH) * 100;
+      return { equity, totalUnrealized, roi };
+    }
+
+    function executeOrder(symbol, side, qty, price, leverage) {
+      const commission = Math.max(1, qty * 0.005);
+      const margin = (price * qty) / leverage;
+      const totalCost = margin + commission;
+
+      if (totalCost > cash) {
+        alert(`可用現金不足！需要 ${fmtMoney(totalCost)}，目前只有 ${fmtMoney(cash)}。`);
+        return false;
+      }
+
+      cash -= totalCost;
+      positions.push({ id: Date.now() + Math.random(), symbol, side, qty, entryPrice: price, leverage, margin });
+      tradeHistory.unshift({
+        time: new Date().toLocaleTimeString(),
+        text: `${side === 'LONG' ? '做多' : '做空'} ${symbol} ${qty}股 @ ${fmtMoney(price)} (${leverage}x)`
+      });
+      return true;
+    }
+
+    window.closePosition = function(id) {
+      const idx = positions.findIndex(p => p.id === id);
+      if (idx === -1) return;
+      const pos = positions[idx];
+      const stock = stocks.find(s => s.symbol === pos.symbol);
+      const pnl = calcUnrealizedPnL(pos);
+      const commission = Math.max(1, pos.qty * 0.005);
+
+      cash += pos.margin + pnl - commission;
+      positions.splice(idx, 1);
+      tradeHistory.unshift({
+        time: new Date().toLocaleTimeString(),
+        text: `平倉 ${pos.symbol} ${pos.qty}股 @ ${fmtMoney(stock.price)} | 損益: ${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}`
+      });
+      renderAll();
     };
 
-    ws.onerror = () => {
-      el.statusBadge.textContent = '連線異常';
-      el.statusBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30';
+    window.cancelPending = function(id) {
+      pendingOrders = pendingOrders.filter(o => o.id !== id);
+      renderAll();
     };
 
-    renderAll();
-  } catch (err) {
-    alert('Finnhub 連線失敗：' + err.message + '\n請確認 API Key 有無複製錯或多咗空格。');
-  } finally {
-    el.connectBtn.textContent = '連線實時';
-    el.connectBtn.disabled = false;
-  }
-}
+    function checkPendingOrders() {
+      for (let i = pendingOrders.length - 1; i >= 0; i--) {
+        const o = pendingOrders[i];
+        const stock = stocks.find(s => s.symbol === o.symbol);
+        if (!stock) continue;
+        const hit = (o.side === 'LONG' && stock.price <= o.limitPrice) ||
+                    (o.side === 'SHORT' && stock.price >= o.limitPrice);
+        if (hit) {
+          executeOrder(o.symbol, o.side, o.qty, stock.price, o.leverage);
+          pendingOrders.splice(i, 1);
+        }
+      }
+    }
 
-// ===== 2. 模擬行情（未連 Finnhub 時自動運行） =====
-function startSimulation() {
-  stopSimulation();
-  simTimer = setInterval(() => {
-    if (isLiveMode || isBankrupt) return;
-    stocks.forEach(s => {
-      const changePct = (Math.random() - 0.498) * 0.004;
-      const oldPrice = s.price;
-      s.price = Math.max(1, +(s.price * (1 + changePct)).toFixed(2));
-      updateRowFlash(s.symbol, s.price - oldPrice);
+    function checkBankruptcy(equity) {
+      if (equity <= 0 && !isBankrupt) {
+        isBankrupt = true;
+        positions = [];
+        pendingOrders = [];
+        cash = 0;
+        el.bankruptStats.innerHTML = `<div>最終淨值：${fmtMoney(equity)}</div><div>總交易次數：${tradeHistory.length} 筆</div>`;
+        el.bankruptModal.classList.remove('hidden');
+        el.bankruptModal.classList.add('flex');
+      }
+    }
+
+    // ===== 模組 4：畫面更新 =====
+    function renderAll() {
+      const { equity, totalUnrealized, roi } = getAccountMetrics();
+      checkBankruptcy(equity);
+
+      el.equityVal.textContent = fmtMoney(equity);
+      el.cashVal.textContent = fmtMoney(cash);
+      el.unrealizedVal.textContent = (totalUnrealized >= 0 ? '+' : '') + fmtMoney(totalUnrealized);
+      el.unrealizedVal.className = `text-sm ${totalUnrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      el.roiVal.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%`;
+      el.roiVal.className = `text-sm ${roi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      // 報價表
+      el.marketBody.innerHTML = stocks.map(s => {
+        const pct = s.prevClose ? ((s.price - s.prevClose) / s.prevClose) * 100 : 0;
+        const isUp = pct >= 0;
+        const active = s.symbol === selectedSymbol ? 'bg-blue-950/40' : 'hover:bg-slate-800/50';
+        return `
+          <tr id="row-${s.symbol}" onclick="selectStock('${s.symbol}')" class="cursor-pointer transition ${active}">
+            <td class="px-4 py-3">
+              <div class="font-bold text-white">${s.symbol}</div>
+              <div class="text-[11px] text-slate-400">${s.name}</div>
+            </td>
+            <td class="px-4 py-3 text-right font-bold text-white">${fmtMoney(s.price)}</td>
+            <td class="px-4 py-3 text-right text-xs text-slate-400">$${(s.price - 0.02).toFixed(2)} / $${(s.price + 0.02).toFixed(2)}</td>
+            <td class="px-4 py-3 text-right font-semibold ${isUp ? 'text-emerald-400' : 'text-rose-400'}">
+              ${isUp ? '+' : ''}${pct.toFixed(2)}%
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // 下單面板
+      const cur = stocks.find(s => s.symbol === selectedSymbol) || stocks[0];
+      el.orderSymbol.textContent = cur.symbol;
+      el.orderName.textContent = cur.name;
+      el.orderPrice.textContent = fmtMoney(cur.price);
+
+      const qty = Math.max(1, parseInt(el.orderQty.value) || 0);
+      const lev = parseInt(el.leverage.value) || 1;
+      const estPrice = el.orderType.value === 'LIMIT' ? (parseFloat(el.limitPrice.value) || cur.price) : cur.price;
+      el.maxSharesHint.textContent = `所需保證金: ${fmtMoney((estPrice * qty) / lev)}`;
+
+      // 持倉表
+      el.positionsBody.innerHTML = positions.length === 0
+        ? `<tr><td colspan="6" class="py-4 text-center text-slate-500">暫無持倉</td></tr>`
+        : positions.map(p => {
+            const pnl = calcUnrealizedPnL(p);
+            return `
+              <tr>
+                <td class="py-2.5">
+                  <span class="font-bold text-white">${p.symbol}</span>
+                  <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] ${p.side === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                    ${p.side} ${p.leverage}x
+                  </span>
+                </td>
+                <td class="py-2.5 text-right text-slate-200">${p.qty}</td>
+                <td class="py-2.5 text-right text-slate-300">${fmtMoney(p.entryPrice)}</td>
+                <td class="py-2.5 text-right text-slate-300">${fmtMoney(p.margin)}</td>
+                <td class="py-2.5 text-right font-bold ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}</td>
+                <td class="py-2.5 text-right">
+                  <button onclick="closePosition(${p.id})" class="px-2 py-1 bg-slate-800 hover:bg-rose-600 text-white rounded text-[11px] transition">平倉</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      // 掛單與成交紀錄
+      el.pendingOrders.innerHTML = pendingOrders.length === 0 ? '無掛單' : pendingOrders.map(o => `
+        <div class="flex justify-between items-center bg-slate-950 p-2 rounded border border-slate-800">
+          <span>${o.side} ${o.symbol} ${o.qty}股 @ ${fmtMoney(o.limitPrice)} (${o.leverage}x)</span>
+          <button onclick="cancelPending(${o.id})" class="text-rose-400 hover:text-rose-300">取消</button>
+        </div>
+      `).join('');
+
+      el.tradeHistory.innerHTML = tradeHistory.length === 0 ? '尚無交易紀錄' : tradeHistory.slice(0, 30).map(t => `
+        <div class="text-slate-300"><span class="text-slate-500 mr-2">[${t.time}]</span>${t.text}</div>
+      `).join('');
+    }
+
+    window.selectStock = function(symbol) {
+      selectedSymbol = symbol;
+      const cur = stocks.find(s => s.symbol === symbol);
+      if (cur) el.limitPrice.value = cur.price.toFixed(2);
+      renderAll();
+    };
+
+    // ===== 模組 5：按鈕事件綁定 =====
+    el.randomSimBtn.addEventListener('click', startRandom7DaySim);
+    el.connectBtn.addEventListener('click', connectFinnhub);
+
+    el.addTickerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const sym = el.newTicker.value.trim().toUpperCase();
+      if (!sym) return;
+      if (stocks.some(s => s.symbol === sym)) {
+        selectStock(sym);
+        el.newTicker.value = '';
+        return;
+      }
+
+      let newStock = { symbol: sym, name: sym, price: 100.00, prevClose: 100.00 };
+      if (mode === 'LIVE' && apiKey) {
+        try {
+          const q = await fetchFinnhubQuote(sym, apiKey);
+          if (q && q.c > 0) { newStock.price = q.c; newStock.prevClose = q.pc || q.c; }
+          if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'subscribe', symbol: sym }));
+        } catch (err) {
+          return alert(`無法取得 ${sym} 的 Finnhub 報價`);
+        }
+      }
+      stocks.push(newStock);
+      selectStock(sym);
+      el.newTicker.value = '';
     });
-    checkPendingOrders();
-    renderAll();
-  }, 1500);
-}
 
-function stopSimulation() {
-  if (simTimer) {
-    clearInterval(simTimer);
-    simTimer = null;
-  }
-}
+    el.sideLong.addEventListener('click', () => {
+      orderSide = 'LONG';
+      el.sideLong.className = 'py-2 rounded-lg text-sm font-bold bg-emerald-600 text-white';
+      el.sideShort.className = 'py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white';
+      el.submitOrderBtn.className = 'w-full py-3 rounded-lg font-bold text-sm bg-emerald-600 hover:bg-emerald-500 transition';
+    });
 
-function updateRowFlash(symbol, diff) {
-  const row = document.getElementById(`row-${symbol}`);
-  if (!row || diff === 0) return;
-  row.classList.remove('flash-up', 'flash-down');
-  void row.offsetWidth;
-  row.classList.add(diff > 0 ? 'flash-up' : 'flash-down');
-}
+    el.sideShort.addEventListener('click', () => {
+      orderSide = 'SHORT';
+      el.sideShort.className = 'py-2 rounded-lg text-sm font-bold bg-rose-600 text-white';
+      el.sideLong.className = 'py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white';
+      el.submitOrderBtn.className = 'w-full py-3 rounded-lg font-bold text-sm bg-rose-600 hover:bg-rose-500 transition';
+    });
 
-// ===== 3. 交易與帳戶計算邏輯 =====
-function calcUnrealizedPnL(pos) {
-  const stock = stocks.find(s => s.symbol === pos.symbol);
-  if (!stock) return 0;
-  const diff = pos.side === 'LONG' ? (stock.price - pos.entryPrice) : (pos.entryPrice - stock.price);
-  return diff * pos.qty;
-}
-
-function getAccountMetrics() {
-  let totalMargin = 0;
-  let totalUnrealized = 0;
-  positions.forEach(p => {
-    totalMargin += p.margin;
-    totalUnrealized += calcUnrealizedPnL(p);
-  });
-  const equity = cash + totalMargin + totalUnrealized;
-  const roi = ((equity - INITIAL_CASH) / INITIAL_CASH) * 100;
-  return { equity, totalMargin, totalUnrealized, roi };
-}
-
-function executeOrder(symbol, side, qty, price, leverage) {
-  const commission = Math.max(1, qty * 0.005);
-  const notional = price * qty;
-  const margin = notional / leverage;
-  const totalCost = margin + commission;
-
-  if (totalCost > cash) {
-    alert(`可用現金不足！需要 ${fmtMoney(totalCost)}，目前得 ${fmtMoney(cash)}。`);
-    return false;
-  }
-
-  cash -= totalCost;
-  positions.push({
-    id: Date.now() + Math.random(),
-    symbol,
-    side,
-    qty,
-    entryPrice: price,
-    leverage,
-    margin
-  });
-
-  tradeHistory.unshift({
-    time: new Date().toLocaleTimeString(),
-    text: `${side === 'LONG' ? '買入做多' : '賣出做空'} ${symbol} ${qty}股 @ ${fmtMoney(price)} (${leverage}x)`
-  });
-  return true;
-}
-
-window.closePosition = function(id) {
-  const idx = positions.findIndex(p => p.id === id);
-  if (idx === -1) return;
-  const pos = positions[idx];
-  const stock = stocks.find(s => s.symbol === pos.symbol);
-  const pnl = calcUnrealizedPnL(pos);
-  const commission = Math.max(1, pos.qty * 0.005);
-
-  cash += pos.margin + pnl - commission;
-  positions.splice(idx, 1);
-
-  tradeHistory.unshift({
-    time: new Date().toLocaleTimeString(),
-    text: `平倉 ${pos.symbol} ${pos.qty}股 @ ${fmtMoney(stock.price)} | 損益: ${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}`
-  });
-  renderAll();
-};
-
-window.cancelPending = function(id) {
-  pendingOrders = pendingOrders.filter(o => o.id !== id);
-  renderAll();
-};
-
-function checkPendingOrders() {
-  for (let i = pendingOrders.length - 1; i >= 0; i--) {
-    const o = pendingOrders[i];
-    const stock = stocks.find(s => s.symbol === o.symbol);
-    if (!stock) continue;
-    const hit = (o.side === 'LONG' && stock.price <= o.limitPrice) ||
-                (o.side === 'SHORT' && stock.price >= o.limitPrice);
-    if (hit) {
-      executeOrder(o.symbol, o.side, o.qty, stock.price, o.leverage);
-      pendingOrders.splice(i, 1);
-    }
-  }
-}
-
-function checkBankruptcy(equity) {
-  if (equity <= 0 && !isBankrupt) {
-    isBankrupt = true;
-    positions = [];
-    pendingOrders = [];
-    cash = 0;
-    el.bankruptStats.innerHTML = `
-      <div>最終淨值：${fmtMoney(equity)}</div>
-      <div>總交易次數：${tradeHistory.length} 筆</div>
-    `;
-    el.bankruptModal.classList.remove('hidden');
-    el.bankruptModal.classList.add('flex');
-  }
-}
-
-// ===== 4. 畫面渲染 =====
-function renderAll() {
-  const { equity, totalUnrealized, roi } = getAccountMetrics();
-  checkBankruptcy(equity);
-
-  // 頂部資產
-  el.equityVal.textContent = fmtMoney(equity);
-  el.cashVal.textContent = fmtMoney(cash);
-  el.unrealizedVal.textContent = (totalUnrealized >= 0 ? '+' : '') + fmtMoney(totalUnrealized);
-  el.unrealizedVal.className = `text-base ${totalUnrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-  el.roiVal.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%`;
-  el.roiVal.className = `text-base ${roi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-
-  // 報價清單
-  el.marketBody.innerHTML = stocks.map(s => {
-    const pct = s.prevClose ? ((s.price - s.prevClose) / s.prevClose) * 100 : 0;
-    const isUp = pct >= 0;
-    const bid = (s.price - 0.02).toFixed(2);
-    const ask = (s.price + 0.02).toFixed(2);
-    const activeClass = s.symbol === selectedSymbol ? 'bg-blue-950/40' : 'hover:bg-slate-800/50';
-    return `
-      <tr id="row-${s.symbol}" onclick="selectStock('${s.symbol}')" class="cursor-pointer transition ${activeClass}">
-        <td class="px-4 py-3">
-          <div class="font-bold text-white">${s.symbol}</div>
-          <div class="text-[11px] text-slate-400">${s.name}</div>
-        </td>
-        <td class="px-4 py-3 text-right font-bold text-white">${fmtMoney(s.price)}</td>
-        <td class="px-4 py-3 text-right text-xs text-slate-400">$${bid} / $${ask}</td>
-        <td class="px-4 py-3 text-right font-semibold ${isUp ? 'text-emerald-400' : 'text-rose-400'}">
-          ${isUp ? '+' : ''}${pct.toFixed(2)}%
-        </td>
-      </tr>
-    `;
-  }).join('');
-
-  // 右側下單面板
-  const cur = stocks.find(s => s.symbol === selectedSymbol) || stocks[0];
-  el.orderSymbol.textContent = cur.symbol;
-  el.orderName.textContent = cur.name;
-  el.orderPrice.textContent = fmtMoney(cur.price);
-
-  const qty = Math.max(1, parseInt(el.orderQty.value) || 0);
-  const lev = parseInt(el.leverage.value) || 1;
-  const estPrice = el.orderType.value === 'LIMIT' ? (parseFloat(el.limitPrice.value) || cur.price) : cur.price;
-  const reqMargin = (estPrice * qty) / lev;
-  el.maxSharesHint.textContent = `所需保證金: ${fmtMoney(reqMargin)}`;
-
-  // 持倉清單
-  if (positions.length === 0) {
-    el.positionsBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-500">暫無持倉</td></tr>`;
-  } else {
-    el.positionsBody.innerHTML = positions.map(p => {
-      const pnl = calcUnrealizedPnL(p);
-      return `
-        <tr>
-          <td class="py-2.5">
-            <span class="font-bold text-white">${p.symbol}</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] ${p.side === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-              ${p.side} ${p.leverage}x
-            </span>
-          </td>
-          <td class="py-2.5 text-right text-slate-200">${p.qty}</td>
-          <td class="py-2.5 text-right text-slate-300">${fmtMoney(p.entryPrice)}</td>
-          <td class="py-2.5 text-right text-slate-300">${fmtMoney(p.margin)}</td>
-          <td class="py-2.5 text-right font-bold ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
-            ${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}
-          </td>
-          <td class="py-2.5 text-right">
-            <button onclick="closePosition(${p.id})" class="px-2 py-1 bg-slate-800 hover:bg-rose-600 text-white rounded text-[11px] transition">平倉</button>
-          </td>
-        </tr>
-      `;
-    }).join('');
-  }
-
-  // 掛單清單
-  if (pendingOrders.length === 0) {
-    el.pendingOrders.innerHTML = '無掛單';
-  } else {
-    el.pendingOrders.innerHTML = pendingOrders.map(o => `
-      <div class="flex justify-between items-center bg-slate-950 p-2 rounded border border-slate-800">
-        <span>${o.side} ${o.symbol} ${o.qty}股 @ ${fmtMoney(o.limitPrice)} (${o.leverage}x)</span>
-        <button onclick="cancelPending(${o.id})" class="text-rose-400 hover:text-rose-300">取消</button>
-      </div>
-    `).join('');
-  }
-
-  // 成交紀錄
-  if (tradeHistory.length === 0) {
-    el.tradeHistory.innerHTML = '尚無交易紀錄';
-  } else {
-    el.tradeHistory.innerHTML = tradeHistory.slice(0, 30).map(t => `
-      <div class="text-slate-300"><span class="text-slate-500 mr-2">[${t.time}]</span>${t.text}</div>
-    `).join('');
-  }
-}
-
-window.selectStock = function(symbol) {
-  selectedSymbol = symbol;
-  const cur = stocks.find(s => s.symbol === symbol);
-  if (cur) el.limitPrice.value = cur.price.toFixed(2);
-  renderAll();
-};
-
-// ===== 5. 按鈕與表單事件 =====
-el.connectBtn.addEventListener('click', connectFinnhub);
-
-el.addTickerForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const sym = el.newTicker.value.trim().toUpperCase();
-  if (!sym) return;
-  if (stocks.some(s => s.symbol === sym)) {
-    selectStock(sym);
-    el.newTicker.value = '';
-    return;
-  }
-
-  let newStock = { symbol: sym, name: sym, price: 100.00, prevClose: 100.00 };
-  if (isLiveMode && apiKey) {
-    try {
-      const q = await fetchFinnhubQuote(sym, apiKey);
-      if (q && q.c > 0) {
-        newStock.price = q.c;
-        newStock.prevClose = q.pc || q.c;
+    el.orderType.addEventListener('change', () => {
+      const isLimit = el.orderType.value === 'LIMIT';
+      el.limitPriceWrap.classList.toggle('hidden', !isLimit);
+      if (isLimit) {
+        const cur = stocks.find(s => s.symbol === selectedSymbol);
+        if (cur) el.limitPrice.value = cur.price.toFixed(2);
       }
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'subscribe', symbol: sym }));
+      renderAll();
+    });
+
+    el.orderQty.addEventListener('input', renderAll);
+    el.leverage.addEventListener('change', renderAll);
+    el.limitPrice.addEventListener('input', renderAll);
+
+    el.submitOrderBtn.addEventListener('click', () => {
+      if (isBankrupt) return;
+      const cur = stocks.find(s => s.symbol === selectedSymbol);
+      const qty = parseInt(el.orderQty.value);
+      const lev = parseInt(el.leverage.value);
+      if (!qty || qty <= 0) return alert('請輸入正確股數');
+
+      if (el.orderType.value === 'MARKET') {
+        executeOrder(cur.symbol, orderSide, qty, cur.price, lev);
+      } else {
+        const lp = parseFloat(el.limitPrice.value);
+        if (!lp || lp <= 0) return alert('請輸入正確限價');
+        pendingOrders.push({ id: Date.now(), symbol: cur.symbol, side: orderSide, qty, limitPrice: lp, leverage: lev });
       }
-    } catch (err) {
-      alert(`無法取得 ${sym} 嘅 Finnhub 報價`);
-      return;
+      renderAll();
+    });
+
+    function resetAccount() {
+      cash = INITIAL_CASH;
+      positions = [];
+      pendingOrders = [];
+      tradeHistory = [];
+      isBankrupt = false;
+      el.bankruptModal.classList.add('hidden');
+      el.bankruptModal.classList.remove('flex');
+      renderAll();
     }
-  }
-  stocks.push(newStock);
-  selectStock(sym);
-  el.newTicker.value = '';
-});
 
-el.sideLong.addEventListener('click', () => {
-  orderSide = 'LONG';
-  el.sideLong.className = 'py-2 rounded-lg text-sm font-bold bg-emerald-600 text-white';
-  el.sideShort.className = 'py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white';
-  el.submitOrderBtn.className = 'w-full py-3 rounded-lg font-bold text-sm bg-emerald-600 hover:bg-emerald-500 transition';
-});
+    el.resetBtn.addEventListener('click', resetAccount);
+    el.restartBtn.addEventListener('click', resetAccount);
 
-el.sideShort.addEventListener('click', () => {
-  orderSide = 'SHORT';
-  el.sideShort.className = 'py-2 rounded-lg text-sm font-bold bg-rose-600 text-white';
-  el.sideLong.className = 'py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white';
-  el.submitOrderBtn.className = 'w-full py-3 rounded-lg font-bold text-sm bg-rose-600 hover:bg-rose-500 transition';
-});
-
-el.orderType.addEventListener('change', () => {
-  const isLimit = el.orderType.value === 'LIMIT';
-  el.limitPriceWrap.classList.toggle('hidden', !isLimit);
-  if (isLimit) {
-    const cur = stocks.find(s => s.symbol === selectedSymbol);
-    if (cur) el.limitPrice.value = cur.price.toFixed(2);
-  }
-  renderAll();
-});
-
-el.orderQty.addEventListener('input', renderAll);
-el.leverage.addEventListener('change', renderAll);
-el.limitPrice.addEventListener('input', renderAll);
-
-el.submitOrderBtn.addEventListener('click', () => {
-  if (isBankrupt) return;
-  const cur = stocks.find(s => s.symbol === selectedSymbol);
-  const qty = parseInt(el.orderQty.value);
-  const lev = parseInt(el.leverage.value);
-  if (!qty || qty <= 0) return alert('請輸入正確股數');
-
-  if (el.orderType.value === 'MARKET') {
-    executeOrder(cur.symbol, orderSide, qty, cur.price, lev);
-  } else {
-    const lp = parseFloat(el.limitPrice.value);
-    if (!lp || lp <= 0) return alert('請輸入正確限價');
-    pendingOrders.push({ id: Date.now(), symbol: cur.symbol, side: orderSide, qty, limitPrice: lp, leverage: lev });
-  }
-  renderAll();
-});
-
-function resetAccount() {
-  cash = INITIAL_CASH;
-  positions = [];
-  pendingOrders = [];
-  tradeHistory = [];
-  isBankrupt = false;
-  el.bankruptModal.classList.add('hidden');
-  el.bankruptModal.classList.remove('flex');
-  renderAll();
-}
-
-el.resetBtn.addEventListener('click', resetAccount);
-el.restartBtn.addEventListener('click', resetAccount);
-
-// 啟動網頁
-renderAll();
-startSimulation();
+    // 網頁載入後自動啟動一次隨機 7 天開市模擬
+    startRandom7DaySim();
+  </script>
+</body>
+</html>
