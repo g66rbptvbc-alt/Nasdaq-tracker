@@ -3,26 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NASDAQ Pro AI Simulator - iPad 跳字 · 走勢曲線 · 實時新聞預測</title>
+  <title>NASDAQ Pro AI Simulator - 實時跳字 · 走勢曲線 · AI 策略</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
-    /* 針對 iPad / iPhone Safari 優化嘅顏色與背景過渡 */
-    .tick-box {
+    /* 綠漲紅跌實時跳字特效 */
+    @keyframes flashGreen {
+      0% { color: #4ade80; background-color: rgba(34, 197, 94, 0.28); transform: scale(1.03); }
+      100% { color: #ffffff; background-color: transparent; transform: scale(1); }
+    }
+    @keyframes flashRed {
+      0% { color: #fb7185; background-color: rgba(244, 63, 94, 0.28); transform: scale(1.03); }
+      100% { color: #ffffff; background-color: transparent; transform: scale(1); }
+    }
+    .price-up {
       display: inline-block;
-      padding: 1px 6px;
-      border-radius: 6px;
-      transition: color 0.55s ease, background-color 0.65s ease;
+      border-radius: 4px;
+      padding: 0 4px;
+      animation: flashGreen 0.65s ease-out;
     }
-    .tick-up {
-      color: #4ade80 !important;
-      background-color: rgba(34, 197, 94, 0.28);
-      transition: none;
-    }
-    .tick-down {
-      color: #fb7185 !important;
-      background-color: rgba(244, 63, 94, 0.28);
-      transition: none;
+    .price-down {
+      display: inline-block;
+      border-radius: 4px;
+      padding: 0 4px;
+      animation: flashRed 0.65s ease-out;
     }
   </style>
 </head>
@@ -79,7 +83,7 @@
   <!-- 主體工作區 -->
   <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-    <!-- 左側 (7欄)：走勢曲線 + AI 策略 + 實時新聞預測 + 報價清單 + 持倉 -->
+    <!-- 左側 (7欄)：走勢曲線 + AI 智能分析 + 報價清單 + 持倉 -->
     <section class="lg:col-span-7 space-y-5">
 
       <!-- 1. 股票實時走勢曲線 -->
@@ -88,10 +92,10 @@
           <div class="flex items-baseline gap-2">
             <span id="chart-symbol" class="text-xl font-bold text-white">NVDA</span>
             <span id="chart-name" class="text-xs text-slate-400">NVIDIA Corp.</span>
-            <span id="chart-price" class="tick-box text-xl font-mono font-bold text-white ml-2">$0.00</span>
+            <span id="chart-price" class="text-xl font-mono font-bold text-white ml-2">$0.00</span>
             <span id="chart-change" class="text-xs font-mono font-semibold px-1.5 py-0.5 rounded">0.00%</span>
           </div>
-          <span class="text-[11px] text-slate-400 font-mono">實時分時曲線 (紅升綠跌跳字)</span>
+          <span class="text-[11px] text-slate-400 font-mono">實時分時曲線 (點擊下方股票切換)</span>
         </div>
         <div class="relative h-56 w-full">
           <canvas id="price-chart"></canvas>
@@ -120,15 +124,15 @@
             <div id="ai-risk" class="font-bold text-amber-400">分析中...</div>
           </div>
           <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
-            <div class="text-slate-400 text-[11px] mb-1">新聞漲跌預測</div>
-            <div id="ai-news-forecast" class="font-bold text-emerald-400">--</div>
+            <div class="text-slate-400 text-[11px] mb-1">預期短線收益 / 盈虧比</div>
+            <div id="ai-return" class="font-bold text-emerald-400">--</div>
           </div>
           <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
             <div class="text-slate-400 text-[11px] mb-1">建議買點 / 止損</div>
             <div id="ai-buy-point" class="font-bold text-blue-300">--</div>
           </div>
           <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
-            <div class="text-slate-400 text-[11px] mb-1">建議賣點 / 預期收益</div>
+            <div class="text-slate-400 text-[11px] mb-1">建議賣點 (止盈)</div>
             <div id="ai-sell-point" class="font-bold text-rose-300">--</div>
           </div>
         </div>
@@ -148,31 +152,11 @@
         </div>
 
         <div id="ai-summary" class="text-xs text-slate-300 bg-slate-950/50 border border-slate-800/80 rounded-lg p-3 leading-relaxed">
-          點擊任意股票或搜尋新代號，AI 將結合實時新聞與技術指標預測漲跌。
+          點擊任意股票或搜尋新代號，AI 將自動生成風險、買賣點、槓桿及期權策略分析。
         </div>
       </div>
 
-      <!-- 3. 實時股市新聞與漲跌預測 -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-          <div class="flex items-center gap-2">
-            <h3 class="text-sm font-bold text-white">📰 實時股市新聞 & 漲跌預測 (<span id="news-symbol">NVDA</span>)</h3>
-          </div>
-          <div class="flex items-center gap-2">
-            <span id="news-sentiment-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-              情緒預測：計算中
-            </span>
-            <button id="refresh-news-btn" class="text-xs bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded border border-slate-700 transition">
-              刷新新聞
-            </button>
-          </div>
-        </div>
-        <div id="news-list" class="space-y-2.5 max-h-64 overflow-y-auto pr-1 text-xs">
-          <div class="text-slate-400">載入新聞中...</div>
-        </div>
-      </div>
-
-      <!-- 4. 納斯達克報價清單 -->
+      <!-- 3. 納斯達克報價清單 -->
       <div class="space-y-3">
         <div class="flex justify-between items-center">
           <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">納斯達克即時報價 (點擊選股)</h2>
@@ -198,11 +182,11 @@
         </div>
       </div>
 
-      <!-- 5. 當前持倉 -->
+      <!-- 4. 當前持倉 (已修復平倉/賣出功能) -->
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
         <div class="flex justify-between items-center mb-3">
           <h3 class="text-sm font-semibold text-slate-300">當前持倉 (Positions)</h3>
-          <span class="text-[11px] text-slate-400">點擊右側「賣出平倉」即可結算並退回現金</span>
+          <span class="text-[11px] text-slate-400">點擊右側「賣出平倉」即可結算獲利並退回現金</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs font-mono">
@@ -231,7 +215,7 @@
             <span id="order-name" class="text-xs text-slate-400 ml-2">NVIDIA Corp.</span>
           </div>
           <div class="text-right font-mono">
-            <div id="order-price" class="tick-box text-xl font-bold text-white">$0.00</div>
+            <div id="order-price" class="text-xl font-bold text-white">$0.00</div>
             <div class="text-[11px] text-slate-400">手續費: $0.005/股 (最低 $1)</div>
           </div>
         </div>
@@ -301,7 +285,7 @@
     </div>
   </div>
 
-  <!-- 玩家電郵登入彈窗 -->
+  <!-- 玩家電郵登入彈窗 (自動綁定本機存檔) -->
   <div id="login-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl relative">
       <button id="close-login-btn" class="absolute top-4 right-4 text-slate-400 hover:text-white text-sm">✕</button>
@@ -344,14 +328,14 @@
       return pts;
     }
 
-    let stocks = DEFAULT_STOCKS.map(s => ({ ...s, lastDir: 0, history: initHistory(s.price, s.volFactor), news: [] }));
+    let stocks = DEFAULT_STOCKS.map(s => ({ ...s, lastDir: 0, history: initHistory(s.price, s.volFactor) }));
     let selectedSymbol = 'NVDA';
     let orderSide = 'LONG';
     let cash = INITIAL_CASH;
     let positions = [];
     let pendingOrders = [];
     let tradeHistory = [];
-    let nextId = 1;
+    let nextId = 1; // 純整數 ID，徹底解決賣出平倉失效問題
     let mode = 'SIM';
     let isBankrupt = false;
     let apiKey = '';
@@ -407,34 +391,26 @@
       geminiKeyInput: document.getElementById('gemini-key-input'),
       aiAnalyzeBtn: document.getElementById('ai-analyze-btn'),
       aiRisk: document.getElementById('ai-risk'),
-      aiNewsForecast: document.getElementById('ai-news-forecast'),
+      aiReturn: document.getElementById('ai-return'),
       aiBuyPoint: document.getElementById('ai-buy-point'),
       aiSellPoint: document.getElementById('ai-sell-point'),
       aiLeverage: document.getElementById('ai-leverage'),
       aiOptions: document.getElementById('ai-options'),
       aiSummary: document.getElementById('ai-summary'),
-      applyLevBtn: document.getElementById('apply-lev-btn'),
-      newsSymbol: document.getElementById('news-symbol'),
-      newsSentimentBadge: document.getElementById('news-sentiment-badge'),
-      refreshNewsBtn: document.getElementById('refresh-news-btn'),
-      newsList: document.getElementById('news-list')
+      applyLevBtn: document.getElementById('apply-lev-btn')
     };
 
     const fmtMoney = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    // 針對 iPad/iPhone Safari 嘅穩定跳字方法：先加 class，下一幀再移除 class 觸發 CSS transition
-    function applyTickFlash(domEl, dir) {
+    // 觸發大字紅綠閃爍
+    function triggerPriceFlash(domEl, dir) {
       if (!domEl || dir === 0) return;
-      const cls = dir > 0 ? 'tick-up' : 'tick-down';
-      domEl.classList.remove('tick-up', 'tick-down');
-      domEl.classList.add(cls);
-      clearTimeout(domEl._tickTimer);
-      domEl._tickTimer = setTimeout(() => {
-        domEl.classList.remove(cls);
-      }, 60);
+      domEl.classList.remove('price-up', 'price-down');
+      void domEl.offsetWidth;
+      domEl.classList.add(dir > 0 ? 'price-up' : 'price-down');
     }
 
-    // ===== 存檔系統 =====
+    // ===== 帳號存檔系統 =====
     function saveUserData() {
       if (!currentUser) return;
       localStorage.setItem(`nasdaq_save_${currentUser}`, JSON.stringify({
@@ -470,110 +446,6 @@
         el.openLoginBtn.className = 'bg-blue-600 hover:bg-blue-500 text-xs font-medium px-3 py-1.5 rounded transition';
         el.logoutBtn.classList.add('hidden');
       }
-    }
-
-    // ===== 實時股市新聞與情緒漲跌預測 =====
-    const BULLISH_WORDS = ['beat', 'surge', 'soar', 'rally', 'upgrade', 'bull', 'record', 'growth', 'profit', 'strong', 'buy', 'gain', '突破', '利好', '大升', '超預期', '增長', '買入'];
-    const BEARISH_WORDS = ['miss', 'drop', 'fall', 'plunge', 'downgrade', 'bear', 'lawsuit', 'probe', 'loss', 'weak', 'sell', 'cut', '下滑', '下跌', '調查', '虧損', '沽壓', '警告'];
-
-    function scoreHeadline(text) {
-      const lower = (text || '').toLowerCase();
-      let score = 0;
-      BULLISH_WORDS.forEach(w => { if (lower.includes(w)) score += 1; });
-      BEARISH_WORDS.forEach(w => { if (lower.includes(w)) score -= 1; });
-      return score;
-    }
-
-    function generateSimNews(symbol) {
-      const templates = [
-        { headline: `${symbol} AI 晶片與雲端訂單需求強勁，分析師上調目標價`, sentiment: 1, source: 'Nasdaq Wire' },
-        { headline: `機構資金流入 ${symbol}，短線成交量放大呈突破態勢`, sentiment: 1, source: 'Market Pulse' },
-        { headline: `聯儲局利率動向與科技股估值波動，${symbol} 盤中震盪`, sentiment: 0, source: 'Reuters Desk' },
-        { headline: `市場關注 ${symbol} 供應鏈成本與競爭壓力，短線留意回調`, sentiment: -1, source: 'Street Watch' }
-      ];
-      // 隨機洗牌並抽 3 條
-      return templates
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 3)
-        .map((n, i) => ({
-          title: n.headline,
-          source: n.source,
-          time: `${(i + 1) * 8} 分鐘前`,
-          url: '#',
-          score: n.sentiment
-        }));
-    }
-
-    async function loadStockNews(symbol) {
-      const stock = stocks.find(s => s.symbol === symbol);
-      if (!stock) return;
-      el.newsSymbol.textContent = symbol;
-
-      if (mode === 'LIVE' && apiKey) {
-        try {
-          const today = new Date();
-          const fromDate = new Date(today);
-          fromDate.setDate(today.getDate() - 3);
-          const toStr = today.toISOString().slice(0, 10);
-          const fromStr = fromDate.toISOString().slice(0, 10);
-          const res = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(symbol)}&from=${fromStr}&to=${toStr}&token=${encodeURIComponent(apiKey)}`);
-          const list = await res.json();
-          if (Array.isArray(list) && list.length > 0) {
-            stock.news = list.slice(0, 6).map(item => ({
-              title: item.headline,
-              source: item.source || 'Finnhub',
-              time: item.datetime ? new Date(item.datetime * 1000).toLocaleTimeString().slice(0, 5) : '最新',
-              url: item.url || '#',
-              score: scoreHeadline(item.headline + ' ' + (item.summary || ''))
-            }));
-          } else {
-            stock.news = generateSimNews(symbol);
-          }
-        } catch {
-          stock.news = generateSimNews(symbol);
-        }
-      } else {
-        if (!stock.news || stock.news.length === 0) stock.news = generateSimNews(symbol);
-      }
-
-      renderNewsPanel(stock);
-      return stock.news;
-    }
-
-    function predictFromNews(newsArr) {
-      if (!newsArr || newsArr.length === 0) return { label: '中性觀望', color: 'text-slate-300', badgeClass: 'bg-slate-800 text-slate-300', totalScore: 0 };
-      const totalScore = newsArr.reduce((acc, n) => acc + (n.score || 0), 0);
-      if (totalScore >= 2) {
-        return { label: '偏多看漲 (+)', color: 'text-emerald-400', badgeClass: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30', totalScore };
-      }
-      if (totalScore <= -2) {
-        return { label: '偏空看跌 (-)', color: 'text-rose-400', badgeClass: 'bg-rose-500/20 text-rose-300 border border-rose-500/30', totalScore };
-      }
-      return { label: '震盪中性', color: 'text-amber-300', badgeClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/30', totalScore };
-    }
-
-    function renderNewsPanel(stock) {
-      const pred = predictFromNews(stock.news);
-      el.newsSentimentBadge.textContent = `新聞預測：${pred.label} (分值 ${pred.totalScore >= 0 ? '+' : ''}${pred.totalScore})`;
-      el.newsSentimentBadge.className = `text-[11px] font-mono px-2.5 py-0.5 rounded ${pred.badgeClass}`;
-
-      el.newsList.innerHTML = stock.news.map(n => {
-        const tag = n.score > 0
-          ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">利好</span>`
-          : (n.score < 0
-            ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">利空</span>`
-            : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">中性</span>`);
-        const linkAttr = n.url && n.url !== '#' ? `href="${n.url}" target="_blank" rel="noopener noreferrer"` : `href="javascript:void(0)"`;
-        return `
-          <a ${linkAttr} class="block bg-slate-950/80 hover:bg-slate-800/70 border border-slate-800 rounded-lg p-2.5 transition">
-            <div class="flex justify-between items-center gap-2 mb-1">
-              <span class="text-[10px] text-slate-400 font-mono">${n.source} · ${n.time}</span>
-              ${tag}
-            </div>
-            <div class="text-slate-200 font-medium leading-snug">${n.title}</div>
-          </a>
-        `;
-      }).join('');
     }
 
     // ===== 1. 走勢曲線圖 (Chart.js) =====
@@ -617,7 +489,7 @@
       el.chartSymbol.textContent = cur.symbol;
       el.chartName.textContent = cur.name;
       el.chartPrice.textContent = fmtMoney(cur.price);
-      if (cur.lastDir !== 0) applyTickFlash(el.chartPrice, cur.lastDir);
+      if (cur.lastDir !== 0) triggerPriceFlash(el.chartPrice, cur.lastDir);
 
       el.chartChange.textContent = `${isUp ? '+' : ''}${pct.toFixed(2)}%`;
       el.chartChange.className = `text-xs font-mono font-semibold px-1.5 py-0.5 rounded ${isUp ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`;
@@ -631,7 +503,7 @@
       priceChart.update('none');
     }
 
-    // ===== 2. AI 智能策略分析 + 新聞預測 =====
+    // ===== 2. AI 智能策略分析引擎 =====
     function calcTechnicalIndicators(history) {
       const prices = history.map(h => h.price);
       const latest = prices[prices.length - 1];
@@ -659,17 +531,8 @@
     async function runAIAnalysis() {
       const cur = stocks.find(s => s.symbol === selectedSymbol) || stocks[0];
       el.aiTargetSymbol.textContent = cur.symbol;
-
-      const newsArr = await loadStockNews(cur.symbol);
-      const newsPred = predictFromNews(newsArr);
       const ind = calcTechnicalIndicators(cur.history);
-
-      // 綜合新聞情緒與均線方向預測漲跌
-      const techScore = ind.sma5 >= ind.sma20 ? 1 : -1;
-      const combinedScore = newsPred.totalScore + techScore;
-      let forecastText = '中性震盪', forecastColor = 'text-amber-300';
-      if (combinedScore >= 2) { forecastText = '短線看漲 ↑'; forecastColor = 'text-emerald-400'; }
-      else if (combinedScore <= -2) { forecastText = '短線看跌 ↓'; forecastColor = 'text-rose-400'; }
+      const isBullish = ind.sma5 >= ind.sma20;
 
       let riskLabel = '中低風險', riskColor = 'text-emerald-400', safeLev = '2', levDesc = '';
       if (ind.annualizedVol > 65) {
@@ -696,32 +559,32 @@
       let optText = '';
       if (ind.annualizedVol > 60) {
         optText = `高波動環境：建議 <b>跨式策略 (Long Straddle)</b> 或 <b>牛市看漲價差</b>，行權價 $${strikeCall}（2–4 週到期）。`;
-      } else if (combinedScore >= 2) {
-        optText = `新聞與趨勢偏多：建議 <b>買入輕度虛值 Call (看漲期權)</b>，參考行權價 <b>$${strikeCall}</b>（3–6 週到期）。`;
-      } else if (combinedScore <= -2) {
-        optText = `新聞與趨勢偏空：建議 <b>買入 Put (看跌期權)</b> 或做空對沖，參考行權價 <b>$${strikePut}</b>。`;
+      } else if (isBullish && ind.rsi < 68) {
+        optText = `趨勢偏多：建議 <b>買入輕度虛值 Call (看漲期權)</b>，參考行權價 <b>$${strikeCall}</b>（3–6 週到期）。`;
+      } else if (!isBullish && ind.rsi > 35) {
+        optText = `短線承壓：建議 <b>買入保護性 Put (看跌期權)</b> 對沖，參考行權價 <b>$${strikePut}</b>（2–4 週到期）。`;
       } else {
-        optText = `震盪區間：建議 <b>鐵鷹策略 (Iron Condor)</b> 或觀望，參考區間 $${strikePut} – $${strikeCall}。`;
+        optText = `震盪超買/超賣區間：建議 <b>鐵鷹策略 (Iron Condor)</b> 或觀望，參考區間 $${strikePut} – $${strikeCall}。`;
       }
 
       el.aiRisk.textContent = `${riskLabel} (年化約 ${ind.annualizedVol.toFixed(0)}%)`;
       el.aiRisk.className = `font-bold ${riskColor}`;
-      el.aiNewsForecast.textContent = `${forecastText} (${newsPred.label})`;
-      el.aiNewsForecast.className = `font-bold ${forecastColor}`;
+      el.aiReturn.textContent = `+${expReturnPct}% (盈虧比 1:${rrRatio})`;
       el.aiBuyPoint.textContent = `$${buyLow}~$${buyHigh} / 止損 $${stopLoss}`;
-      el.aiSellPoint.textContent = `$${takeProfit} (+${expReturnPct}% / 1:${rrRatio})`;
+      el.aiSellPoint.textContent = `$${takeProfit}`;
       el.aiLeverage.innerHTML = levDesc;
       el.aiOptions.innerHTML = optText;
 
-      const topHeadline = newsArr[0]?.title || '';
-      const summary = `【新聞+技術綜合預測】${cur.symbol} 綜合判斷為「${forecastText}」。最新焦點：「${topHeadline}」。RSI(14) 約 ${ind.rsi.toFixed(1)}，建議買點 $${buyLow}–$${buyHigh}，目標賣點 $${takeProfit}，跌破 $${stopLoss} 止損。（模擬預測僅供參考，不構成投資建議。）`;
+      const trendWord = isBullish ? '多頭排列' : '空頭承壓';
+      const rsiWord = ind.rsi > 70 ? 'RSI 超買，留意回調' : (ind.rsi < 30 ? 'RSI 超賣，存在反彈機會' : 'RSI 處於中性區間');
+      const summary = `【量化研判】${cur.symbol} 現報 ${fmtMoney(cur.price)}，技術面呈${trendWord}，RSI(14) 約 ${ind.rsi.toFixed(1)}（${rsiWord}）。建議在 $${buyLow}–$${buyHigh} 附近分批買入，目標看至 $${takeProfit}，跌破 $${stopLoss} 嚴格止損。（模擬數據僅供練習，不構成投資建議。）`;
       el.aiSummary.textContent = summary;
 
       const gKey = el.geminiKeyInput.value.trim();
       if (gKey) {
-        el.aiSummary.textContent = '✨ 正在連接 Gemini AI 結合新聞生成預測...';
+        el.aiSummary.textContent = '✨ 正在連接 Gemini AI 生成深度研報...';
         try {
-          const prompt = `你是一位美股量化與新聞分析師。請用簡潔繁體中文（120字內）分析 ${cur.symbol}（現價 $${cur.price}，RSI=${ind.rsi.toFixed(1)}，最新新聞：${topHeadline}），預測短線漲跌方向、風險、買賣點、槓桿與期權建議。`;
+          const prompt = `你是一位美股量化交易顧問。請用簡潔繁體中文（120字內）分析 ${cur.symbol}（現價 $${cur.price}，昨收 $${cur.prevClose}，RSI=${ind.rsi.toFixed(1)}，估算波動率=${ind.annualizedVol.toFixed(0)}%），給出風險、買賣點、槓桿與期權建議。`;
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(gKey)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -758,7 +621,6 @@
         s.price = +(s.price * gap).toFixed(2);
         s.lastDir = 0;
         s.history = initHistory(s.price, s.volFactor || 0.0045);
-        s.news = generateSimNews(s.symbol);
       });
 
       el.randomSimBtn.textContent = '🎲 重新隨機 7 天開市';
@@ -907,7 +769,7 @@
       const margin = (price * qty) / leverage;
       const totalCost = margin + commission;
       if (totalCost > cash) {
-        alert(`可用現金不足！需要 ${fmtMoney(totalCost)}，目前只有 ${fmtMoney(cash)}。`);
+        alert(`可用現金不足！需要 ${fmtMoney(totalCost)}，目前只有 ${fmtMoney(cash)}。\n（提示：如果要賣出手上已買入的股票，請按下方持倉表的「賣出平倉」按鈕）`);
         return false;
       }
 
@@ -968,11 +830,12 @@
       el.roiVal.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%`;
       el.roiVal.className = `text-sm ${roi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
-      // 報價表：用 id 精準觸發 iPad 跳字
+      // 報價表 (內建紅綠跳字 class)
       el.marketBody.innerHTML = stocks.map(s => {
         const pct = s.prevClose ? ((s.price - s.prevClose) / s.prevClose) * 100 : 0;
         const isUp = pct >= 0;
         const active = s.symbol === selectedSymbol ? 'bg-blue-950/50 border-l-2 border-blue-400' : 'hover:bg-slate-800/50';
+        const flashCls = s.lastDir > 0 ? 'price-up' : (s.lastDir < 0 ? 'price-down' : '');
         return `
           <tr onclick="selectStock('${s.symbol}')" class="cursor-pointer transition ${active}">
             <td class="px-4 py-3">
@@ -980,24 +843,18 @@
               <div class="text-[11px] text-slate-400">${s.name}</div>
             </td>
             <td class="px-4 py-3 text-right font-bold text-white">
-              <span id="row-price-${s.symbol}" class="tick-box">${fmtMoney(s.price)}</span>
+              <span class="${flashCls}">${fmtMoney(s.price)}</span>
             </td>
             <td class="px-4 py-3 text-right text-xs text-slate-400">$${(s.price - 0.02).toFixed(2)} / $${(s.price + 0.02).toFixed(2)}</td>
             <td class="px-4 py-3 text-right font-semibold ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${isUp ? '+' : ''}${pct.toFixed(2)}%</td>
           </tr>`;
       }).join('');
 
-      stocks.forEach(s => {
-        if (s.lastDir !== 0) {
-          applyTickFlash(document.getElementById(`row-price-${s.symbol}`), s.lastDir);
-        }
-      });
-
       const cur = stocks.find(s => s.symbol === selectedSymbol) || stocks[0];
       el.orderSymbol.textContent = cur.symbol;
       el.orderName.textContent = cur.name;
       el.orderPrice.textContent = fmtMoney(cur.price);
-      if (cur.lastDir !== 0) applyTickFlash(el.orderPrice, cur.lastDir);
+      if (cur.lastDir !== 0) triggerPriceFlash(el.orderPrice, cur.lastDir);
 
       const qty = Math.max(1, parseInt(el.orderQty.value) || 0);
       const lev = parseInt(el.leverage.value) || 1;
@@ -1044,13 +901,9 @@
     el.randomSimBtn.addEventListener('click', startRandom7DaySim);
     el.connectBtn.addEventListener('click', connectFinnhub);
     el.aiAnalyzeBtn.addEventListener('click', runAIAnalysis);
-    el.refreshNewsBtn.addEventListener('click', () => {
-      const s = stocks.find(item => item.symbol === selectedSymbol);
-      if (s && mode !== 'LIVE') s.news = generateSimNews(selectedSymbol);
-      runAIAnalysis();
-    });
     el.applyLevBtn.addEventListener('click', () => { el.leverage.value = recommendedLeverage; renderAll(); });
 
+    // 登入彈窗控制
     el.openLoginBtn.addEventListener('click', () => {
       el.playerEmailInput.value = currentUser;
       el.loginModal.classList.remove('hidden');
@@ -1080,7 +933,7 @@
       if (stocks.some(s => s.symbol === sym)) { selectStock(sym); el.newTicker.value = ''; return; }
 
       let basePrice = +(80 + Math.random() * 250).toFixed(2);
-      let newStock = { symbol: sym, name: `${sym} Corp.`, price: basePrice, prevClose: basePrice, volFactor: 0.0055, lastDir: 0, history: [], news: [] };
+      let newStock = { symbol: sym, name: `${sym} Corp.`, price: basePrice, prevClose: basePrice, volFactor: 0.0055, lastDir: 0, history: [] };
 
       if (mode === 'LIVE' && apiKey) {
         try {
@@ -1090,7 +943,6 @@
         } catch { return alert(`無法取得 ${sym} 的 Finnhub 報價`); }
       }
       newStock.history = initHistory(newStock.price, newStock.volFactor);
-      newStock.news = generateSimNews(sym);
       stocks.push(newStock);
       selectStock(sym);
       el.newTicker.value = '';
