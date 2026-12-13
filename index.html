@@ -303,7 +303,7 @@
     </div>
   </div>
 
-  <!-- 🏆 全球總淨值排行榜彈窗 (統一換算 USD，預留 Supabase 雲端同步) -->
+  <!-- 🏆 全球總淨值排行榜彈窗 (統一換算 USD) -->
   <div id="leaderboard-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
     <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
       <button id="close-leaderboard-btn" class="absolute top-4 right-4 text-slate-400 hover:text-white text-base">✕</button>
@@ -318,10 +318,10 @@
         </div>
         <div class="flex items-center gap-2">
           <span id="supabase-status-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-            🟡 本機預覽模式 (待接 Supabase)
+            🟡 本機預覽模式 (待連接 Supabase)
           </span>
           <button id="refresh-leaderboard-btn" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 rounded transition">
-            刷新
+            刷新排行
           </button>
         </div>
       </div>
@@ -373,7 +373,7 @@
 
       <div class="mt-3 flex justify-between items-center text-[11px] text-slate-500">
         <span>初始三市場總資金基準：約 $91,091.56 USD</span>
-        <span>登入帳號後，未來連接 Supabase 將自動上傳你的雲端戰績</span>
+        <span id="lb-sync-msg">本機預覽中，之後填入 Supabase 金鑰即可自動同步</span>
       </div>
     </div>
   </div>
@@ -511,7 +511,6 @@
       aiOptions: document.getElementById('ai-options'),
       aiSummary: document.getElementById('ai-summary'),
       applyLevBtn: document.getElementById('apply-lev-btn'),
-      // 排行榜 UI 元素
       openLeaderboardBtn: document.getElementById('open-leaderboard-btn'),
       leaderboardModal: document.getElementById('leaderboard-modal'),
       closeLeaderboardBtn: document.getElementById('close-leaderboard-btn'),
@@ -523,7 +522,8 @@
       lbMyUs: document.getElementById('lb-my-us'),
       lbMyHk: document.getElementById('lb-my-hk'),
       lbMyTw: document.getElementById('lb-my-tw'),
-      leaderboardBody: document.getElementById('leaderboard-body')
+      leaderboardBody: document.getElementById('leaderboard-body'),
+      lbSyncMsg: document.getElementById('lb-sync-msg')
     };
 
     const fmtMoney = (n, mktKey = currentMarket) => {
@@ -579,6 +579,7 @@
         };
       });
       localStorage.setItem(`global_sim_save_${currentUser}`, JSON.stringify(payload));
+      syncScoreToSupabase();
     }
 
     function loadUserData(email) {
@@ -610,6 +611,7 @@
       }
       updateAuthUI();
       switchMarket(currentMarket);
+      syncScoreToSupabase();
     }
 
     function updateAuthUI() {
@@ -1027,7 +1029,6 @@
         <div class="text-slate-300"><span class="text-slate-500 mr-2">[${t.time}]</span>${t.text}</div>`).join('');
 
       if (priceChart) updateChart();
-      if (!el.leaderboardModal.classList.contains('hidden')) renderLeaderboard();
       st.stocks.forEach(s => s.lastDir = 0);
     }
 
@@ -1039,85 +1040,152 @@
       runAIAnalysis();
     };
 
-    // ===== 🏆 全球美元排行榜模組 (預留 Supabase 雲端同步接口) =====
+    // ===== 🏆 全球美元排行榜模組 (已預留 Supabase 串接，目前預設為本機預覽) =====
     const FX_RATES_TO_USD = { US: 1, HK: 7.78, TW: 32.50 };
     const INITIAL_TOTAL_USD =
       MARKET_CONFIG.US.initialCash / FX_RATES_TO_USD.US +
       MARKET_CONFIG.HK.initialCash / FX_RATES_TO_USD.HK +
       MARKET_CONFIG.TW.initialCash / FX_RATES_TO_USD.TW;
 
-    // 之後連接 Supabase 時，只需填入以下兩個欄位即可啟用雲端同步
+    // 之後要連接 Supabase 時，只需在這裡填入你的 Project URL 和 anonKey
     const SUPABASE_CONFIG = {
-      url: '',      // 例如: 'https://xxxx.supabase.co'
-      anonKey: ''   // 例如: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+      url: '',
+      anonKey: ''
     };
 
-    // 本機預覽用模擬玩家資料 (待連接 Supabase 後會自動改為讀取真實雲端玩家)
+    const isSupabaseReady = () => Boolean(SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey);
+
     const MOCK_LEADERBOARD_PLAYERS = [
-      { name: 'QuantMaster_HK', usUsd: 68420.50, hkUsd: 31250.00, twUsd: 19840.20 },
-      { name: 'TaipeiWhale88', usUsd: 59100.00, hkUsd: 26400.80, twUsd: 24910.00 },
-      { name: 'NVDA_AllIn', usUsd: 74200.00, hkUsd: 18900.00, twUsd: 12100.00 },
-      { name: 'AlphaTrader_TW', usUsd: 52300.40, hkUsd: 27100.50, twUsd: 17520.00 },
-      { name: 'ValueInvestor', usUsd: 48900.00, hkUsd: 24800.00, twUsd: 14900.00 }
+      { user_id: 'mock1', name: 'QuantMaster_HK', usUsd: 68420.50, hkUsd: 31250.00, twUsd: 19840.20 },
+      { user_id: 'mock2', name: 'TaipeiWhale88', usUsd: 59100.00, hkUsd: 26400.80, twUsd: 24910.00 },
+      { user_id: 'mock3', name: 'NVDA_AllIn', usUsd: 74200.00, hkUsd: 18900.00, twUsd: 12100.00 },
+      { user_id: 'mock4', name: 'AlphaTrader_TW', usUsd: 52300.40, hkUsd: 27100.50, twUsd: 17520.00 },
+      { user_id: 'mock5', name: 'ValueInvestor', usUsd: 48900.00, hkUsd: 24800.00, twUsd: 14900.00 }
     ];
 
     function getMyGlobalUsdSummary() {
-      const usUsd = getAccountMetrics('US').equity / FX_RATES_TO_USD.US;
-      const hkUsd = getAccountMetrics('HK').equity / FX_RATES_TO_USD.HK;
-      const twUsd = getAccountMetrics('TW').equity / FX_RATES_TO_USD.TW;
-      const totalUsd = usUsd + hkUsd + twUsd;
-      const roi = ((totalUsd - INITIAL_TOTAL_USD) / INITIAL_TOTAL_USD) * 100;
+      const usUsd = +(getAccountMetrics('US').equity / FX_RATES_TO_USD.US).toFixed(2);
+      const hkUsd = +(getAccountMetrics('HK').equity / FX_RATES_TO_USD.HK).toFixed(2);
+      const twUsd = +(getAccountMetrics('TW').equity / FX_RATES_TO_USD.TW).toFixed(2);
+      const totalUsd = +(usUsd + hkUsd + twUsd).toFixed(2);
+      const roi = +(((totalUsd - INITIAL_TOTAL_USD) / INITIAL_TOTAL_USD) * 100).toFixed(2);
       return {
+        user_id: currentUser || '__guest__',
         name: currentUser ? currentUser.split('@')[0] : '訪客 (你)',
         isMe: true,
         usUsd, hkUsd, twUsd, totalUsd, roi
       };
     }
 
+    async function syncScoreToSupabase() {
+      if (!isSupabaseReady() || !currentUser) return;
+      const me = getMyGlobalUsdSummary();
+      const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
+      try {
+        const res = await fetch(`${baseUrl}/rest/v1/leaderboard`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_CONFIG.anonKey,
+            'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify({
+            user_id: currentUser,
+            display_name: me.name,
+            us_usd: me.usUsd,
+            hk_usd: me.hkUsd,
+            tw_usd: me.twUsd,
+            total_usd: me.totalUsd,
+            roi: me.roi,
+            updated_at: new Date().toISOString()
+          })
+        });
+        if (res.ok && el.lbSyncMsg) {
+          el.lbSyncMsg.textContent = `已同步至雲端 (${new Date().toLocaleTimeString()})`;
+        }
+      } catch (err) {
+        console.warn('Supabase 上傳失敗:', err);
+      }
+    }
+
     async function fetchLeaderboardData() {
-      // 預留：若已設定 Supabase，未來於此呼叫 Supabase REST / SDK 讀取排行榜
-      if (SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey) {
+      if (!isSupabaseReady()) {
+        el.supabaseStatusBadge.textContent = '🟡 本機預覽模式 (待連接 Supabase)';
+        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        return MOCK_LEADERBOARD_PLAYERS.map(p => {
+          const totalUsd = p.usUsd + p.hkUsd + p.twUsd;
+          const roi = ((totalUsd - INITIAL_TOTAL_USD) / INITIAL_TOTAL_USD) * 100;
+          return { ...p, totalUsd, roi, isMe: false };
+        });
+      }
+
+      const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
+      try {
+        const res = await fetch(`${baseUrl}/rest/v1/leaderboard?select=*&order=total_usd.desc&limit=50`, {
+          headers: {
+            'apikey': SUPABASE_CONFIG.anonKey,
+            'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
         el.supabaseStatusBadge.textContent = '🟢 Supabase 雲端已連線';
         el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        return rows.map(r => ({
+          user_id: r.user_id,
+          name: r.display_name,
+          usUsd: Number(r.us_usd),
+          hkUsd: Number(r.hk_usd),
+          twUsd: Number(r.tw_usd),
+          totalUsd: Number(r.total_usd),
+          roi: Number(r.roi),
+          isMe: currentUser && r.user_id === currentUser
+        }));
+      } catch (err) {
+        console.warn('Supabase 讀取失敗:', err);
+        el.supabaseStatusBadge.textContent = '🔴 Supabase 連線失敗';
+        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        return [];
       }
-      return MOCK_LEADERBOARD_PLAYERS.map(p => {
-        const totalUsd = p.usUsd + p.hkUsd + p.twUsd;
-        const roi = ((totalUsd - INITIAL_TOTAL_USD) / INITIAL_TOTAL_USD) * 100;
-        return { ...p, totalUsd, roi, isMe: false };
-      });
     }
 
     async function renderLeaderboard() {
+      if (isSupabaseReady() && currentUser) await syncScoreToSupabase();
       const me = getMyGlobalUsdSummary();
-      const others = await fetchLeaderboardData();
-      const all = [...others, me].sort((a, b) => b.totalUsd - a.totalUsd);
+      const list = await fetchLeaderboardData();
+
+      const hasMe = list.some(p => p.isMe);
+      const all = (hasMe ? list : [...list, me]).sort((a, b) => b.totalUsd - a.totalUsd);
       const myRank = all.findIndex(p => p.isMe) + 1;
 
       el.lbMyTotalUsd.textContent = fmtMoney(me.totalUsd, 'US');
       el.lbMyRoi.textContent = `${me.roi >= 0 ? '+' : ''}${me.roi.toFixed(2)}%`;
       el.lbMyRoi.className = `ml-2 text-xs font-mono font-bold px-2 py-0.5 rounded ${me.roi >= 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`;
-      el.lbMyRank.textContent = `#${myRank}`;
+      el.lbMyRank.textContent = myRank > 0 ? `#${myRank}` : '#-';
       el.lbMyUs.textContent = fmtMoney(me.usUsd, 'US');
       el.lbMyHk.textContent = fmtMoney(me.hkUsd, 'US');
       el.lbMyTw.textContent = fmtMoney(me.twUsd, 'US');
 
       const rankBadge = (i) => i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : `#${i + 1}`));
-      el.leaderboardBody.innerHTML = all.map((p, idx) => `
-        <tr class="${p.isMe ? 'bg-indigo-950/60 border-l-2 border-indigo-400' : 'hover:bg-slate-900/60'}">
-          <td class="px-3 py-2.5 text-center font-bold ${idx < 3 ? 'text-base' : 'text-slate-400'}">${rankBadge(idx)}</td>
-          <td class="px-3 py-2.5 font-sans">
-            <span class="font-bold ${p.isMe ? 'text-indigo-300' : 'text-white'}">${p.name}</span>
-            ${p.isMe ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200">YOU</span>' : ''}
-          </td>
-          <td class="px-3 py-2.5 text-right text-[11px] text-slate-400 hidden sm:table-cell">
-            $${Math.round(p.usUsd).toLocaleString()} / $${Math.round(p.hkUsd).toLocaleString()} / $${Math.round(p.twUsd).toLocaleString()}
-          </td>
-          <td class="px-3 py-2.5 text-right font-bold text-white">${fmtMoney(p.totalUsd, 'US')}</td>
-          <td class="px-3 py-2.5 text-right font-semibold ${p.roi >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
-            ${p.roi >= 0 ? '+' : ''}${p.roi.toFixed(2)}%
-          </td>
-        </tr>
-      `).join('');
+      el.leaderboardBody.innerHTML = all.length === 0
+        ? `<tr><td colspan="5" class="py-6 text-center text-slate-500">暫無排行榜資料</td></tr>`
+        : all.map((p, idx) => `
+          <tr class="${p.isMe ? 'bg-indigo-950/60 border-l-2 border-indigo-400' : 'hover:bg-slate-900/60'}">
+            <td class="px-3 py-2.5 text-center font-bold ${idx < 3 ? 'text-base' : 'text-slate-400'}">${rankBadge(idx)}</td>
+            <td class="px-3 py-2.5 font-sans">
+              <span class="font-bold ${p.isMe ? 'text-indigo-300' : 'text-white'}">${p.name}</span>
+              ${p.isMe ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200">YOU</span>' : ''}
+            </td>
+            <td class="px-3 py-2.5 text-right text-[11px] text-slate-400 hidden sm:table-cell">
+              $${Math.round(p.usUsd).toLocaleString()} / $${Math.round(p.hkUsd).toLocaleString()} / $${Math.round(p.twUsd).toLocaleString()}
+            </td>
+            <td class="px-3 py-2.5 text-right font-bold text-white">${fmtMoney(p.totalUsd, 'US')}</td>
+            <td class="px-3 py-2.5 text-right font-semibold ${p.roi >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+              ${p.roi >= 0 ? '+' : ''}${p.roi.toFixed(2)}%
+            </td>
+          </tr>
+        `).join('');
     }
 
     el.openLeaderboardBtn.addEventListener('click', () => {
