@@ -453,6 +453,7 @@
     const state = () => marketStates[currentMarket];
 
     let orderSide = 'LONG', mode = 'SIM', apiKey = '', ws = null, simTimer = null, simDateTime = null;
+    let livePollTimer = null, lastLiveQuoteTs = 0, lastWsTickAt = 0;
     let recommendedLeverage = '1', priceChart = null;
     let currentUser = localStorage.getItem('global_sim_user') || '';
 
@@ -616,7 +617,7 @@
 
     function updateAuthUI() {
       if (currentUser) {
-        el.openLoginBtn.textContent = `😎 ${currentUser.split('@')[0]}`;
+        el.openLoginBtn.textContent = `👤 ${currentUser.split('@')[0]}`;
         el.openLoginBtn.className = 'bg-indigo-600 hover:bg-indigo-500 text-xs font-medium px-3 py-1.5 rounded transition max-w-[130px] truncate';
         el.logoutBtn.classList.remove('hidden');
       } else {
@@ -682,8 +683,8 @@
         const diff = prices[i] - prices[i - 1];
         if (diff > 0) gains += diff; else losses -= diff;
       }
-      const rs = losses === 0 ? 100 : (gains / period) / (losses / period);
-      const rsi = 100 - (100 / (1 + rs));
+      const rs = losses === 0 ? 100 : (gains / (period || 1)) / (losses / (period || 1));
+      const rsi = period > 0 ? (100 - (100 / (1 + rs))) : 50;
 
       const returns = [];
       for (let i = 1; i < prices.length; i++) returns.push((prices[i] - prices[i - 1]) / prices[i - 1]);
@@ -763,9 +764,16 @@
       }
     }
 
+    function stopLivePoll() {
+      if (livePollTimer) { clearInterval(livePollTimer); livePollTimer = null; }
+    }
+
     function startRandom7DaySim() {
       mode = 'SIM';
+      stopLivePoll();
       if (ws) { ws.close(); ws = null; }
+      el.connectBtn.textContent = '連線實時';
+
       const tradingDays = [], now = new Date();
       for (let i = 1; i <= 7; i++) {
         const d = new Date(now);
@@ -835,58 +843,145 @@
       return await res.json();
     }
 
+    function updateLiveStatusClock(quoteUnixSec) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const nowStr = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
+      const hasRecentWs = (Date.now() - lastWsTickAt) < 15000;
+      const isMarketClosed = quoteUnixSec && (nowSec - quoteUnixSec > 900) && !hasRecentWs;
+
+      if (hasRecentWs) {
+        el.modeClock.textContent = `🟢 實時推播中 (同步 ${nowStr})`;
+      } else if (isMarketClosed) {
+        const lastDate = new Date(quoteUnixSec * 1000);
+        const lastStr = `${String(lastDate.getMonth() + 1).padStart(2, '0')}/${String(lastDate.getDate()).padStart(2, '0')} ${String(lastDate.getHours()).padStart(2, '0')}:${String(lastDate.getMinutes()).padStart(2, '0')}`;
+        el.modeClock.textContent = `🟢 已連線 Finnhub (休市中 · 收盤報價 ${lastStr})`;
+      } else {
+        el.modeClock.textContent = `🟢 已連線 Finnhub (每3秒同步 · ${nowStr})`;
+      }
+    }
+
+    function startLivePollLoop() {
+      stopLivePoll();
+      livePollTimer = setInterval(async () => {
+        if (mode !== 'LIVE' || !apiKey || state().isBankrupt) return;
+        const st = state();
+        const cur = st.stocks.find(s => s.symbol === st.selectedSymbol);
+        if (!cur) return;
+        try {
+          const q = await fetchFinnhubQuote(cur.symbol, apiKey);
+          if (q && q.c > 0) {
+            if (q.t) lastLiveQuoteTs = q.t;
+            const changed = q.c !== cur.price;
+            cur.lastDir = q.c > cur.price ? 1 : (q.c < cur.price ? -1 : 0);
+            cur.price = q.c;
+            cur.prevClose = q.pc || cur.prevClose;
+            if (changed) {
+              const tLabel = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
+              cur.history.push({ time: tLabel, price: q.c });
+              if (cur.history.length > 60) cur.history.shift();
+              checkPendingOrders();
+              renderAll();
+            }
+            updateLiveStatusClock(lastLiveQuoteTs);
+          }
+        } catch (e) {
+          console.warn('Finnhub 輪詢略過:', e);
+        }
+      }, 3000);
+    }
+
     async function connectFinnhub() {
       const key = el.apiKeyInput.value.trim();
       if (!key) return alert('請先輸入你的 Finnhub API Key！');
-      el.connectBtn.textContent = '連線中...';
+
+      const wasSim = mode !== 'LIVE';
+      el.connectBtn.textContent = '同步中...';
       el.connectBtn.disabled = true;
+
       try {
         const st = state();
         const test = await fetchFinnhubQuote(st.stocks[0].symbol, key);
         if (!test || test.c === undefined || (test.c === 0 && test.pc === 0)) {
           throw new Error('無效的 API Key 或 Finnhub 免費版不支援此市場報價');
         }
-        apiKey = key; mode = 'LIVE'; stopSimLoop();
+
+        apiKey = key;
+        mode = 'LIVE';
+        stopSimLoop();
+        if (test.t) lastLiveQuoteTs = test.t;
+
+        const nowLabel = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
+
         for (const s of st.stocks) {
           try {
             const q = await fetchFinnhubQuote(s.symbol, apiKey);
             if (q && q.c > 0) {
-              s.price = q.c; s.prevClose = q.pc || q.c; s.lastDir = 0;
-              s.history = initHistory(s.price, s.volFactor || 0.004);
+              if (q.t && q.t > lastLiveQuoteTs) lastLiveQuoteTs = q.t;
+              const prevPrice = s.price;
+              s.price = q.c;
+              s.prevClose = q.pc || q.c;
+
+              if (wasSim) {
+                // 首次從模擬切入實時：使用真實昨收與現價建立基準，不再產生亂數假曲線
+                s.lastDir = 0;
+                s.history = [
+                  { time: '昨收', price: s.prevClose },
+                  { time: nowLabel, price: s.price }
+                ];
+              } else {
+                // 已在實時模式重複點擊：保留現有真實曲線，僅在價格有變動時追加新點
+                s.lastDir = q.c > prevPrice ? 1 : (q.c < prevPrice ? -1 : 0);
+                if (q.c !== prevPrice) {
+                  s.history.push({ time: nowLabel, price: q.c });
+                  if (s.history.length > 60) s.history.shift();
+                }
+              }
             }
           } catch (e) { console.warn(s.symbol, e); }
         }
-        if (ws) ws.close();
-        ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(apiKey)}`);
-        ws.onopen = () => {
-          st.stocks.forEach(s => ws.send(JSON.stringify({ type: 'subscribe', symbol: s.symbol })));
-          el.modeClock.textContent = '🟢 Finnhub 實時行情已連線';
-          el.randomSimBtn.textContent = '🎲 切回 7 天開市模擬';
-        };
-        ws.onmessage = (event) => {
-          const msg = JSON.parse(event.data);
-          if (msg.type === 'trade' && Array.isArray(msg.data)) {
-            const tLabel = new Date().toLocaleTimeString().slice(0, 5);
-            state().stocks.forEach(s => s.lastDir = 0);
-            msg.data.forEach(t => {
-              const stock = state().stocks.find(s => s.symbol === t.s);
-              if (stock && t.p > 0) {
-                stock.lastDir = t.p > stock.price ? 1 : (t.p < stock.price ? -1 : 0);
-                stock.price = t.p;
-                stock.history.push({ time: tLabel, price: t.p });
-                if (stock.history.length > 60) stock.history.shift();
-              }
-            });
-            checkPendingOrders();
-            renderAll();
-          }
-        };
+
+        // 若 WebSocket 尚未開啟或已斷線才重連
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          if (ws) ws.close();
+          ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(apiKey)}`);
+          ws.onopen = () => {
+            state().stocks.forEach(s => ws.send(JSON.stringify({ type: 'subscribe', symbol: s.symbol })));
+            updateLiveStatusClock(lastLiveQuoteTs);
+            el.randomSimBtn.textContent = '🎲 切回 7 天開市模擬';
+          };
+          ws.onmessage = (event) => {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'trade' && Array.isArray(msg.data)) {
+              lastWsTickAt = Date.now();
+              const tLabel = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
+              state().stocks.forEach(s => s.lastDir = 0);
+              msg.data.forEach(t => {
+                const stock = state().stocks.find(s => s.symbol === t.s);
+                if (stock && t.p > 0) {
+                  stock.lastDir = t.p > stock.price ? 1 : (t.p < stock.price ? -1 : 0);
+                  stock.price = t.p;
+                  stock.history.push({ time: tLabel, price: t.p });
+                  if (stock.history.length > 60) stock.history.shift();
+                }
+              });
+              updateLiveStatusClock(Math.floor(Date.now() / 1000));
+              checkPendingOrders();
+              renderAll();
+            }
+          };
+          ws.onerror = () => {
+            updateLiveStatusClock(lastLiveQuoteTs);
+          };
+        }
+
+        updateLiveStatusClock(lastLiveQuoteTs);
+        startLivePollLoop();
         renderAll();
         runAIAnalysis();
       } catch (err) {
         alert('Finnhub 連線失敗：' + err.message);
       } finally {
-        el.connectBtn.textContent = '連線實時';
+        el.connectBtn.textContent = mode === 'LIVE' ? '手動同步' : '連線實時';
         el.connectBtn.disabled = false;
       }
     }
@@ -1240,9 +1335,14 @@
           const q = await fetchFinnhubQuote(sym, apiKey);
           if (q && q.c > 0) { newStock.price = q.c; newStock.prevClose = q.pc || q.c; }
           if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'subscribe', symbol: sym }));
+          newStock.history = [
+            { time: '昨收', price: newStock.prevClose },
+            { time: new Date().toLocaleTimeString('zh-Hant', { hour12: false }), price: newStock.price }
+          ];
         } catch { return alert(`無法取得 ${sym} 的 Finnhub 報價`); }
+      } else {
+        newStock.history = initHistory(newStock.price, newStock.volFactor);
       }
-      newStock.history = initHistory(newStock.price, newStock.volFactor);
       st.stocks.push(newStock);
       st.customStocks.push({ symbol: newStock.symbol, name: newStock.name, price: newStock.price, prevClose: newStock.prevClose, volFactor: newStock.volFactor });
       saveUserData();
