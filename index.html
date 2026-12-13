@@ -614,7 +614,7 @@
 
     function updateAuthUI() {
       if (currentUser) {
-        el.openLoginBtn.textContent = `😎 ${currentUser.split('@')[0]}`;
+        el.openLoginBtn.textContent = `👤 ${currentUser.split('@')[0]}`;
         el.openLoginBtn.className = 'bg-indigo-600 hover:bg-indigo-500 text-xs font-medium px-3 py-1.5 rounded transition max-w-[130px] truncate';
         el.logoutBtn.classList.remove('hidden');
       } else {
@@ -1048,8 +1048,8 @@
 
     // 之後連接 Supabase 時，只需填入以下兩個欄位即可啟用雲端同步
     const SUPABASE_CONFIG = {
-      url: 'https://wuqpltmwtklbajbtzjno.supabase.co'
-      anonKey: 'sb_publishable_BUJyAEaAl_8P53mp_8Ma5w_zAQTqjH1'
+      url: '',      // 例如: 'https://xxxx.supabase.co'
+      anonKey: ''   // 例如: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
     };
 
     // 本機預覽用模擬玩家資料 (待連接 Supabase 後會自動改為讀取真實雲端玩家)
