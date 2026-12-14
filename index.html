@@ -23,7 +23,7 @@
 
   <!-- 頂部儀表板（左右鎖定佈局：左側帳號與控制、右側財富總覽） -->
   <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-20">
-    <div class="max-w-[1600px] mx-auto px-4 py-2.5 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-3">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-3">
       
       <!-- 左側鎖定區：市場切換、狀態列 ＋ 帳號與控制欄 -->
       <div class="flex flex-col gap-2 min-w-0">
@@ -87,19 +87,19 @@
     </div>
   </header>
 
-  <!-- 主體工作區：左（曲線與AI）｜中（持倉與報價）｜右（買入賣出下單） -->
-  <main class="max-w-[1600px] mx-auto px-4 py-5 grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+  <!-- 主體工作區 -->
+  <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-    <!-- ==================== 左側板塊 (5欄)：K線走勢曲線 ＋ AI 策略分析 ==================== -->
-    <section class="xl:col-span-5 space-y-4">
+    <!-- 左側 (7欄) -->
+    <section class="lg:col-span-7 space-y-5">
 
-      <!-- 1. 多週期 K 線與分時走勢圖 -->
+      <!-- 1. 多週期 K 線與分時走勢圖（分時 / 日K / 週K / 年K） -->
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
           <div class="flex items-baseline gap-2">
             <span id="chart-symbol" class="text-xl font-bold text-white">NVDA</span>
             <span id="chart-name" class="text-xs text-slate-400">NVIDIA Corp.</span>
-            <span id="chart-price" class="text-xl font-mono font-bold text-white ml-1">$0.00</span>
+            <span id="chart-price" class="text-xl font-mono font-bold text-white ml-2">$0.00</span>
             <span id="chart-change" class="text-xs font-mono font-semibold px-1.5 py-0.5 rounded">0.00%</span>
           </div>
 
@@ -113,25 +113,25 @@
         </div>
 
         <!-- K 線 OHLC 資訊列 -->
-        <div id="kline-ohlc-bar" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-400 mb-2 bg-slate-950/60 border border-slate-800/80 rounded-lg px-3 py-1.5">
+        <div id="kline-ohlc-bar" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400 mb-2 bg-slate-950/60 border border-slate-800/80 rounded-lg px-3 py-1.5">
           <span>週期：<b id="ohlc-tf-label" class="text-slate-200">實時分時曲線</b></span>
-          <span>開：<b id="ohlc-open" class="text-slate-200">--</b></span>
-          <span>高：<b id="ohlc-high" class="text-emerald-400">--</b></span>
-          <span>低：<b id="ohlc-low" class="text-rose-400">--</b></span>
-          <span>收：<b id="ohlc-close" class="text-white">--</b></span>
+          <span>開盤：<b id="ohlc-open" class="text-slate-200">--</b></span>
+          <span>最高：<b id="ohlc-high" class="text-emerald-400">--</b></span>
+          <span>最低：<b id="ohlc-low" class="text-rose-400">--</b></span>
+          <span>收盤：<b id="ohlc-close" class="text-white">--</b></span>
         </div>
 
-        <div class="relative h-72 w-full">
+        <div class="relative h-60 w-full">
           <canvas id="price-chart"></canvas>
         </div>
       </div>
 
-      <!-- 2. AI 智能策略分析面板 -->
+      <!-- 2. AI 智能策略分析面板（支援 DeepSeek / OpenRouter / Gemini） -->
       <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 border border-indigo-500/30 rounded-xl p-4">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-2">
             <span class="text-base">✨</span>
-            <h3 class="text-sm font-bold text-indigo-300 tracking-wide">AI 策略分析 (<span id="ai-target-symbol">NVDA</span>)</h3>
+            <h3 class="text-sm font-bold text-indigo-300 tracking-wide">AI 智能策略分析 (<span id="ai-target-symbol">NVDA</span>)</h3>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <select id="ai-provider" class="bg-slate-950/80 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500">
@@ -140,170 +140,165 @@
               <option value="gemini">Gemini</option>
             </select>
             <input id="ai-key-input" type="password" placeholder="API Key (選填)"
-              class="bg-slate-950/80 border border-slate-700 rounded px-2 py-1 text-[11px] w-32 focus:outline-none focus:border-indigo-500" />
-            <button id="ai-analyze-btn" class="bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold px-2.5 py-1 rounded transition">
-              分析
+              class="bg-slate-950/80 border border-slate-700 rounded px-2 py-1 text-[11px] w-36 focus:outline-none focus:border-indigo-500" />
+            <button id="ai-analyze-btn" class="bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold px-3 py-1 rounded transition">
+              重新分析
             </button>
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 mb-2.5 text-xs font-mono">
-          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
-            <div class="text-slate-400 text-[10px] mb-0.5">風險評級 / 波動率</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3 text-xs font-mono">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+            <div class="text-slate-400 text-[11px] mb-1">風險評級 / 波動率</div>
             <div id="ai-risk" class="font-bold text-amber-400">分析中...</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
-            <div class="text-slate-400 text-[10px] mb-0.5">預期收益 / 盈虧比</div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+            <div class="text-slate-400 text-[11px] mb-1">預期短線收益 / 盈虧比</div>
             <div id="ai-return" class="font-bold text-emerald-400">--</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
-            <div class="text-slate-400 text-[10px] mb-0.5">建議買點 / 止損</div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+            <div class="text-slate-400 text-[11px] mb-1">建議買點 / 止損</div>
             <div id="ai-buy-point" class="font-bold text-blue-300">--</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
-            <div class="text-slate-400 text-[10px] mb-0.5">建議賣點 (止盈)</div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+            <div class="text-slate-400 text-[11px] mb-1">建議賣點 (止盈)</div>
             <div id="ai-sell-point" class="font-bold text-rose-300">--</div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2.5 text-xs">
-          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 text-xs">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3">
             <div class="flex justify-between items-center mb-1">
-              <span class="text-slate-400 font-semibold text-[11px]">⚖️ 槓桿建議</span>
-              <button id="apply-lev-btn" class="text-[11px] text-indigo-400 hover:text-indigo-300 underline cursor-pointer">一鍵套用</button>
+              <span class="text-slate-400 font-semibold">⚖️ 槓桿配置建議</span>
+              <button id="apply-lev-btn" class="text-[11px] text-indigo-400 hover:text-indigo-300 underline cursor-pointer">一鍵套用槓桿</button>
             </div>
-            <div id="ai-leverage" class="text-slate-200 leading-relaxed text-[11px]">--</div>
+            <div id="ai-leverage" class="text-slate-200 leading-relaxed">--</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5">
-            <div class="text-slate-400 font-semibold text-[11px] mb-1">🎯 期權策略</div>
-            <div id="ai-options" class="text-slate-200 leading-relaxed text-[11px]">--</div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3">
+            <div class="text-slate-400 font-semibold mb-1">🎯 期權策略建議 (Options)</div>
+            <div id="ai-options" class="text-slate-200 leading-relaxed">--</div>
           </div>
         </div>
 
-        <div id="ai-summary" class="text-xs text-slate-300 bg-slate-950/50 border border-slate-800/80 rounded-lg p-2.5 leading-relaxed">
+        <div id="ai-summary" class="text-xs text-slate-300 bg-slate-950/50 border border-slate-800/80 rounded-lg p-3 leading-relaxed">
           點擊任意股票或搜尋新代號，AI 將自動生成風險、買賣點、槓桿及期權策略分析。
         </div>
       </div>
-    </section>
 
-    <!-- ==================== 中間板塊 (4欄)：當前持倉數量 ＋ 市場報價清單 ==================== -->
-    <section class="xl:col-span-4 space-y-4">
-
-      <!-- 1. 當前持倉 (Positions) -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="flex justify-between items-center mb-3">
-          <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
-            <span>📦</span> 當前持倉數量 (Positions)
-          </h2>
-          <span class="text-[11px] text-slate-400">按平倉結算</span>
-        </div>
-        <div class="overflow-x-auto max-h-64 overflow-y-auto">
-          <table class="w-full text-left text-xs font-mono">
-            <thead class="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
-              <tr>
-                <th class="pb-2 pr-1">代號</th>
-                <th class="pb-2 px-1 text-right">股數</th>
-                <th class="pb-2 px-1 text-right">均價</th>
-                <th class="pb-2 px-1 text-right">損益</th>
-                <th class="pb-2 pl-1 text-right">操作</th>
-              </tr>
-            </thead>
-            <tbody id="positions-body" class="divide-y divide-slate-800/60"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- 2. 市場報價清單 -->
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-          <h2 id="market-list-title" class="text-sm font-bold text-slate-200">美股即時報價</h2>
-          <form id="add-ticker-form" class="flex gap-1.5">
-            <input id="new-ticker" type="text" placeholder="新增代號 (如 AMD)"
-              class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs uppercase w-32 focus:outline-none focus:border-blue-500" />
-            <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-xs px-2.5 py-1 rounded transition">搜尋</button>
+      <!-- 3. 市場報價清單 -->
+      <div class="space-y-3">
+        <div class="flex justify-between items-center">
+          <h2 id="market-list-title" class="text-sm font-semibold text-slate-300 uppercase tracking-wider">美股即時報價 (點擊選股)</h2>
+          <form id="add-ticker-form" class="flex gap-2">
+            <input id="new-ticker" type="text" placeholder="搜尋/新增代號 (如 AMD)"
+              class="bg-slate-900 border border-slate-700 rounded px-2.5 py-1 text-xs uppercase w-44 focus:outline-none focus:border-blue-500" />
+            <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-xs px-3 py-1 rounded">搜尋並分析</button>
           </form>
         </div>
 
-        <div class="overflow-x-auto rounded-lg border border-slate-800/80">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-800/60 text-[11px] text-slate-400">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-800/60 text-xs text-slate-400">
               <tr>
-                <th class="px-3 py-2.5">代號</th>
-                <th class="px-3 py-2.5 text-right">最新價</th>
-                <th class="px-3 py-2.5 text-right">漲跌幅</th>
+                <th class="px-4 py-3">代號</th>
+                <th class="px-4 py-3 text-right">最新價 (紅綠跳字)</th>
+                <th class="px-4 py-3 text-right">買一 / 賣一</th>
+                <th class="px-4 py-3 text-right">漲跌幅</th>
               </tr>
             </thead>
             <tbody id="market-body" class="divide-y divide-slate-800 font-mono"></tbody>
           </table>
         </div>
       </div>
+
+      <!-- 4. 當前持倉 -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-sm font-semibold text-slate-300">當前持倉 (Positions)</h3>
+          <span class="text-[11px] text-slate-400">點擊右側「賣出平倉」即可結算獲利並退回現金</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="pb-2">代號/方向</th>
+                <th class="pb-2 text-right">股數</th>
+                <th class="pb-2 text-right">開倉均價</th>
+                <th class="pb-2 text-right">保證金</th>
+                <th class="pb-2 text-right">未實現損益</th>
+                <th class="pb-2 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="positions-body" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
-    <!-- ==================== 右側板塊 (3欄)：買入/賣出下單面板 ＋ 掛單與紀錄 ==================== -->
-    <section class="xl:col-span-3 space-y-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 xl:sticky xl:top-28">
-        <div class="flex justify-between items-start mb-4 pb-3 border-b border-slate-800">
+    <!-- 右側 (5欄)：下單面板 -->
+    <section class="lg:col-span-5 space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 sticky top-28">
+        <div class="flex justify-between items-center mb-4">
           <div>
-            <span id="order-symbol" class="text-xl font-bold text-white block">NVDA</span>
-            <span id="order-name" class="text-[11px] text-slate-400">NVIDIA Corp.</span>
+            <span id="order-symbol" class="text-2xl font-bold text-white">NVDA</span>
+            <span id="order-name" class="text-xs text-slate-400 ml-2">NVIDIA Corp.</span>
           </div>
           <div class="text-right font-mono">
-            <div id="order-price" class="text-lg font-bold text-white">$0.00</div>
-            <div id="commission-hint" class="text-[10px] text-slate-400">手續費: $0.005/股</div>
+            <div id="order-price" class="text-xl font-bold text-white">$0.00</div>
+            <div id="commission-hint" class="text-[11px] text-slate-400">手續費: $0.005/股 (最低 $1)</div>
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2 mb-4">
-          <button id="side-long" class="py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition">買入做多 (Long)</button>
-          <button id="side-short" class="py-2 rounded-lg text-xs font-bold bg-slate-800 text-slate-400 hover:text-white transition">沽空做空 (Short)</button>
+          <button id="side-long" class="py-2 rounded-lg text-sm font-bold bg-emerald-600 text-white">買入做多 (Buy / Long)</button>
+          <button id="side-short" class="py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white">沽空做空 (Short)</button>
         </div>
 
-        <div class="grid grid-cols-2 gap-2.5 mb-3 text-xs">
+        <div class="grid grid-cols-2 gap-3 mb-4 text-xs">
           <div>
-            <label class="text-slate-400 text-[11px] block mb-1">委託類型</label>
-            <select id="order-type" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-2 text-white text-xs">
+            <label class="text-slate-400 block mb-1">委託類型</label>
+            <select id="order-type" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-2 text-white">
               <option value="MARKET">市價單 (Market)</option>
               <option value="LIMIT">限價單 (Limit)</option>
             </select>
           </div>
           <div>
-            <label class="text-slate-400 text-[11px] block mb-1">槓桿倍數</label>
-            <select id="leverage" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-2 text-white text-xs">
+            <label class="text-slate-400 block mb-1">槓桿倍數 (Margin)</label>
+            <select id="leverage" class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-2 text-white">
               <option value="1">1x (無槓桿)</option>
               <option value="2">2x (標準融資)</option>
-              <option value="5">5x (高風險)</option>
+              <option value="5">5x (高風險日內)</option>
             </select>
           </div>
         </div>
 
-        <div id="limit-price-wrap" class="mb-3 hidden">
-          <label id="limit-price-label" class="text-[11px] text-slate-400 block mb-1">限價價格 (USD)</label>
+        <div id="limit-price-wrap" class="mb-4 hidden">
+          <label id="limit-price-label" class="text-xs text-slate-400 block mb-1">限價價格 (USD)</label>
           <input id="limit-price" type="number" step="0.01" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm font-mono text-white" />
         </div>
 
         <div class="mb-4">
-          <div class="flex justify-between text-[11px] text-slate-400 mb-1">
-            <span>交易股數</span>
-            <span id="max-shares-hint" class="font-mono text-slate-300">保證金: $0.00</span>
+          <div class="flex justify-between text-xs text-slate-400 mb-1">
+            <span>交易股數 (Shares)</span>
+            <span id="max-shares-hint">所需保證金: $0.00</span>
           </div>
           <input id="order-qty" type="number" min="1" step="1" value="50"
             class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
         </div>
 
-        <button id="submit-order-btn" class="w-full py-2.5 rounded-lg font-bold text-sm bg-emerald-600 hover:bg-emerald-500 transition mb-4">
+        <button id="submit-order-btn" class="w-full py-3 rounded-lg font-bold text-sm bg-emerald-600 hover:bg-emerald-500 transition mb-5">
           確認下單
         </button>
 
-        <div class="border-t border-slate-800 pt-3">
-          <h3 class="text-xs font-semibold text-slate-300 mb-2">委託掛單 (Pending)</h3>
-          <div id="pending-orders" class="space-y-1.5 text-[11px] font-mono text-slate-400 mb-3 max-h-28 overflow-y-auto">無掛單</div>
+        <div class="border-t border-slate-800 pt-4">
+          <h3 class="text-sm font-semibold text-slate-300 mb-2">委託掛單 (Pending Orders)</h3>
+          <div id="pending-orders" class="space-y-2 text-xs font-mono text-slate-400 mb-4">無掛單</div>
 
-          <h3 class="text-xs font-semibold text-slate-300 mb-2 pt-3 border-t border-slate-800">最近成交紀錄</h3>
-          <div id="trade-history" class="space-y-1.5 text-[11px] font-mono max-h-48 overflow-y-auto text-slate-400">尚無交易紀錄</div>
+          <h3 class="text-sm font-semibold text-slate-300 mb-2 pt-3 border-t border-slate-800">最近成交紀錄</h3>
+          <div id="trade-history" class="space-y-1.5 text-xs font-mono max-h-48 overflow-y-auto text-slate-400">尚無交易紀錄</div>
         </div>
       </div>
     </section>
-
   </main>
 
   <!-- 破產結算彈窗 -->
@@ -416,9 +411,9 @@
   <script>
     const MARKET_CONFIG = {
       US: {
-        name: '美股', listTitle: '美股即時報價', currency: 'USD', prefix: '$',
+        name: '美股', listTitle: '美股即時報價 (點擊選股)', currency: 'USD', prefix: '$',
         initialCash: 50000, tzLabel: '美東', openHour: 9, openMin: 30, closeHour: 16, defaultQty: 50,
-        placeholder: '新增代號 (如 AMD)', commissionText: '手續費: $0.005/股 (最低 $1)',
+        placeholder: '搜尋/新增代號 (如 AMD)', commissionText: '手續費: $0.005/股 (最低 $1)',
         calcCommission: (qty, price) => Math.max(1, qty * 0.005),
         defaultStocks: [
           { symbol: 'NVDA', name: 'NVIDIA Corp.', price: 138.50, prevClose: 136.20, volFactor: 0.0065 },
@@ -431,9 +426,9 @@
         ]
       },
       HK: {
-        name: '港股', listTitle: '港股即時報價', currency: 'HKD', prefix: 'HK$',
+        name: '港股', listTitle: '港股即時報價 (點擊選股)', currency: 'HKD', prefix: 'HK$',
         initialCash: 200000, tzLabel: '香港', openHour: 9, openMin: 30, closeHour: 16, defaultQty: 100,
-        placeholder: '新增代號 (如 0388.HK)', commissionText: '手續費: 0.1% (最低 HK$15)',
+        placeholder: '搜尋/新增代號 (如 0388.HK)', commissionText: '手續費: 0.1% (最低 HK$15)',
         calcCommission: (qty, price) => Math.max(15, price * qty * 0.001),
         defaultStocks: [
           { symbol: '0700.HK', name: '騰訊控股 Tencent', price: 412.60, prevClose: 408.00, volFactor: 0.0050 },
@@ -446,9 +441,9 @@
         ]
       },
       TW: {
-        name: '台股', listTitle: '台股即時報價', currency: 'TWD', prefix: 'NT$',
+        name: '台股', listTitle: '台股即時報價 (點擊選股)', currency: 'TWD', prefix: 'NT$',
         initialCash: 500000, tzLabel: '台北', openHour: 9, openMin: 0, closeHour: 13, defaultQty: 100,
-        placeholder: '新增代號 (如 2303.TW)', commissionText: '手續費: 0.1425% (最低 NT$20)',
+        placeholder: '搜尋/新增代號 (如 2303.TW)', commissionText: '手續費: 0.1425% (最低 NT$20)',
         calcCommission: (qty, price) => Math.max(20, price * qty * 0.001425),
         defaultStocks: [
           { symbol: '2330.TW', name: '台積電 TSMC', price: 1055.00, prevClose: 1040.00, volFactor: 0.0045 },
@@ -473,11 +468,13 @@
       return pts;
     }
 
+    // 生成日K、週K、年K 歷史 OHLC 數據，並與當前最新價無縫銜接
     function generateKlines(latestPrice, volFactor = 0.005, count = 40, modeType = 'DAY') {
       const stepScale = modeType === 'YEAR' ? 14 : (modeType === 'WEEK' ? 4.8 : 2.1);
       const closes = [latestPrice];
       let p = latestPrice;
 
+      // 往回推算歷史收盤價
       for (let i = 1; i < count; i++) {
         const drift = modeType === 'YEAR' ? -0.06 : -0.002;
         const pct = drift + (Math.random() - 0.5) * volFactor * stepScale * 2;
@@ -520,6 +517,7 @@
       stock.yearK = generateKlines(stock.price, stock.volFactor, 8, 'YEAR');
     }
 
+    // 價格跳動時同步更新日K / 週K / 年K 最新一根 K 棒
     function updateLatestKlineBar(stock, newPrice) {
       ['dayK', 'weekK', 'yearK'].forEach(kKey => {
         const arr = stock[kKey];
@@ -545,7 +543,7 @@
     }
 
     let currentMarket = 'US';
-    let currentTimeframe = 'INTRA';
+    let currentTimeframe = 'INTRA'; // 'INTRA' | 'DAY' | 'WEEK' | 'YEAR'
     let marketStates = { US: createMarketState('US'), HK: createMarketState('HK'), TW: createMarketState('TW') };
     const cfg = () => MARKET_CONFIG[currentMarket];
     const state = () => marketStates[currentMarket];
@@ -924,7 +922,7 @@
       let riskLabel = '中低風險', riskColor = 'text-emerald-400', safeLev = '2', levDesc = '';
       if (ind.annualizedVol > 65) {
         riskLabel = '極高風險'; riskColor = 'text-rose-400'; safeLev = '1';
-        levDesc = '強烈建議 <b>1x 無槓桿</b>（嚴禁 5x），目前波幅極大。';
+        levDesc = '強烈建議 <b>1x 無槓桿</b>（嚴禁 5x），目前波幅極大，高槓桿極易觸發爆倉。';
       } else if (ind.annualizedVol > 40) {
         riskLabel = '中高風險'; riskColor = 'text-amber-400'; safeLev = '2';
         levDesc = '建議 <b>1x–2x 槓桿</b>，倉位控制在總資金 25% 以內。';
@@ -945,26 +943,26 @@
       const strikePut = Math.round((ind.latest * 0.97) / 2.5) * 2.5 || +(ind.latest * 0.97).toFixed(1);
       let optText = '';
       if (ind.annualizedVol > 60) {
-        optText = `高波動：建議 <b>跨式策略</b>，行權價 ${c.prefix}${strikeCall}（2–4週）。`;
+        optText = `高波動環境：建議 <b>跨式策略 (Long Straddle)</b> 或 <b>牛市看漲價差</b>，行權價 ${c.prefix}${strikeCall}（2–4 週到期）。`;
       } else if (isBullish && ind.rsi < 68) {
-        optText = `趨勢偏多：建議買入 <b>Call</b>，行權價 <b>${c.prefix}${strikeCall}</b>（3–6週）。`;
+        optText = `趨勢偏多：建議 <b>買入輕度虛值 Call (看漲期權)</b>，參考行權價 <b>${c.prefix}${strikeCall}</b>（3–6 週到期）。`;
       } else if (!isBullish && ind.rsi > 35) {
-        optText = `短線承壓：建議買入 <b>Put</b> 對沖，行權價 <b>${c.prefix}${strikePut}</b>（2–4週）。`;
+        optText = `短線承壓：建議 <b>買入保護性 Put (看跌期權)</b> 對沖，參考行權價 <b>${c.prefix}${strikePut}</b>（2–4 週到期）。`;
       } else {
-        optText = `震盪區間：建議 <b>鐵鷹策略</b>，區間 ${c.prefix}${strikePut}–${c.prefix}${strikeCall}。`;
+        optText = `震盪超買/超賣區間：建議 <b>鐵鷹策略 (Iron Condor)</b> 或觀望，參考區間 ${c.prefix}${strikePut} – ${c.prefix}${strikeCall}。`;
       }
 
-      el.aiRisk.textContent = `${riskLabel} (${ind.annualizedVol.toFixed(0)}%)`;
+      el.aiRisk.textContent = `${riskLabel} (年化約 ${ind.annualizedVol.toFixed(0)}%)`;
       el.aiRisk.className = `font-bold ${riskColor}`;
-      el.aiReturn.textContent = `+${expReturnPct}% (1:${rrRatio})`;
-      el.aiBuyPoint.textContent = `${c.prefix}${buyLow}~${c.prefix}${buyHigh} / 損${c.prefix}${stopLoss}`;
+      el.aiReturn.textContent = `+${expReturnPct}% (盈虧比 1:${rrRatio})`;
+      el.aiBuyPoint.textContent = `${c.prefix}${buyLow}~${c.prefix}${buyHigh} / 止損 ${c.prefix}${stopLoss}`;
       el.aiSellPoint.textContent = `${c.prefix}${takeProfit}`;
       el.aiLeverage.innerHTML = levDesc;
       el.aiOptions.innerHTML = optText;
 
       const trendWord = isBullish ? '多頭排列' : '空頭承壓';
       const rsiWord = ind.rsi > 70 ? 'RSI 超買，留意回調' : (ind.rsi < 30 ? 'RSI 超賣，存在反彈機會' : 'RSI 處於中性區間');
-      const summary = `【量化研判】${cur.symbol} (${c.name}) 現報 ${fmtMoney(cur.price)}，技術面呈${trendWord}，RSI(14) 約 ${ind.rsi.toFixed(1)}（${rsiWord}）。建議在 ${c.prefix}${buyLow}–${c.prefix}${buyHigh} 附近分批買入，目標看至 ${c.prefix}${takeProfit}，跌破 ${c.prefix}${stopLoss} 嚴格止損。`;
+      const summary = `【量化研判】${cur.symbol} (${c.name}) 現報 ${fmtMoney(cur.price)}，技術面呈${trendWord}，RSI(14) 約 ${ind.rsi.toFixed(1)}（${rsiWord}）。建議在 ${c.prefix}${buyLow}–${c.prefix}${buyHigh} 附近分批買入，目標看至 ${c.prefix}${takeProfit}，跌破 ${c.prefix}${stopLoss} 嚴格止損。（模擬數據僅供練習，不構成投資建議。）`;
       el.aiSummary.textContent = summary;
 
       const provider = el.aiProvider.value;
@@ -981,8 +979,16 @@
         if (provider === 'deepseek') {
           const res = await fetch('https://api.deepseek.com/chat/completions', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${aiKey}` },
-            body: JSON.stringify({ model: 'deepseek-chat', messages: [{ role: 'user', content: prompt }], max_tokens: 260, temperature: 0.5 })
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${aiKey}`
+            },
+            body: JSON.stringify({
+              model: 'deepseek-chat',
+              messages: [{ role: 'user', content: prompt }],
+              max_tokens: 260,
+              temperature: 0.5
+            })
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
@@ -996,7 +1002,11 @@
               'HTTP-Referer': window.location.href,
               'X-Title': 'Global Stock AI Simulator'
             },
-            body: JSON.stringify({ model: 'openrouter/auto', messages: [{ role: 'user', content: prompt }], max_tokens: 260 })
+            body: JSON.stringify({
+              model: 'openrouter/auto',
+              messages: [{ role: 'user', content: prompt }],
+              max_tokens: 260
+            })
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
@@ -1014,7 +1024,7 @@
 
         el.aiSummary.textContent = aiText ? `✨ [${providerNames[provider]}] ${aiText}` : summary;
       } catch (err) {
-        el.aiSummary.textContent = `${summary} （${providerNames[provider]} 連線失敗：${err.message}，已切換回本地分析）`;
+        el.aiSummary.textContent = `${summary} （${providerNames[provider]} 連線失敗：${err.message}，已自動切換回本地量化分析）`;
       }
     }
 
@@ -1265,12 +1275,12 @@
       const margin = (price * qty) / leverage;
       const totalCost = margin + commission;
       if (totalCost > st.cash) {
-        alert(`可用現金不足！需要 ${fmtMoney(totalCost)}，目前只有 ${fmtMoney(st.cash)}。\n（提示：如果要賣出手上已買入的股票，請按中間持倉表的「平倉」按鈕）`);
+        alert(`可用現金不足！需要 ${fmtMoney(totalCost)}，目前只有 ${fmtMoney(st.cash)}。\n（提示：如果要賣出手上已買入的股票，請按下方持倉表的「賣出平倉」按鈕）`);
         return false;
       }
       st.cash -= totalCost;
       st.positions.push({ id: st.nextId++, symbol, side, qty, entryPrice: price, leverage, margin });
-      st.tradeHistory.unshift({ time: new Date().toLocaleTimeString(), text: `${side === 'LONG' ? '買入' : '沽空'} ${symbol} ${qty}股 @ ${fmtMoney(price)} (${leverage}x)` });
+      st.tradeHistory.unshift({ time: new Date().toLocaleTimeString(), text: `${side === 'LONG' ? '買入做多' : '沽空做空'} ${symbol} ${qty}股 @ ${fmtMoney(price)} (${leverage}x)` });
       saveUserData();
       return true;
     }
@@ -1286,7 +1296,7 @@
       const commission = cfg().calcCommission(pos.qty, exitPrice);
       st.cash += pos.margin + pnl - commission;
       st.positions.splice(idx, 1);
-      st.tradeHistory.unshift({ time: new Date().toLocaleTimeString(), text: `平倉 ${pos.symbol} ${pos.qty}股 @ ${fmtMoney(exitPrice)} | ${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}` });
+      st.tradeHistory.unshift({ time: new Date().toLocaleTimeString(), text: `賣出平倉 ${pos.symbol} ${pos.qty}股 @ ${fmtMoney(exitPrice)} | 損益: ${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}` });
       saveUserData();
       renderAll();
     };
@@ -1331,17 +1341,17 @@
       el.roiVal.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%`;
       el.roiVal.className = `text-sm ${roi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
-      // 中間板塊：市場報價
       el.marketBody.innerHTML = st.stocks.map(s => {
         const pct = s.prevClose ? ((s.price - s.prevClose) / s.prevClose) * 100 : 0;
         const isUp = pct >= 0;
-        const active = s.symbol === st.selectedSymbol ? 'bg-blue-950/60 border-l-2 border-blue-400' : 'hover:bg-slate-800/50';
+        const active = s.symbol === st.selectedSymbol ? 'bg-blue-950/50 border-l-2 border-blue-400' : 'hover:bg-slate-800/50';
         const flashCls = s.lastDir > 0 ? 'price-up' : (s.lastDir < 0 ? 'price-down' : '');
         return `
           <tr onclick="selectStock('${s.symbol}')" class="cursor-pointer transition ${active}">
-            <td class="px-3 py-2.5"><div class="font-bold text-white">${s.symbol}</div><div class="text-[10px] text-slate-400 truncate max-w-[120px]">${s.name}</div></td>
-            <td class="px-3 py-2.5 text-right font-bold text-white"><span class="${flashCls}">${fmtMoney(s.price)}</span></td>
-            <td class="px-3 py-2.5 text-right font-semibold ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${isUp ? '+' : ''}${pct.toFixed(2)}%</td>
+            <td class="px-4 py-3"><div class="font-bold text-white">${s.symbol}</div><div class="text-[11px] text-slate-400">${s.name}</div></td>
+            <td class="px-4 py-3 text-right font-bold text-white"><span class="${flashCls}">${fmtMoney(s.price)}</span></td>
+            <td class="px-4 py-3 text-right text-xs text-slate-400">${c.prefix}${(s.price - 0.02).toFixed(2)} / ${c.prefix}${(s.price + 0.02).toFixed(2)}</td>
+            <td class="px-4 py-3 text-right font-semibold ${isUp ? 'text-emerald-400' : 'text-rose-400'}">${isUp ? '+' : ''}${pct.toFixed(2)}%</td>
           </tr>`;
       }).join('');
 
@@ -1354,36 +1364,31 @@
       const qty = Math.max(1, parseInt(el.orderQty.value) || 0);
       const lev = parseInt(el.leverage.value) || 1;
       const estPrice = el.orderType.value === 'LIMIT' ? (parseFloat(el.limitPrice.value) || cur.price) : cur.price;
-      el.maxSharesHint.textContent = `保證金: ${fmtMoney((estPrice * qty) / lev)}`;
+      el.maxSharesHint.textContent = `所需保證金: ${fmtMoney((estPrice * qty) / lev)}`;
 
-      // 中間板塊：當前持倉
       el.positionsBody.innerHTML = st.positions.length === 0
-        ? `<tr><td colspan="5" class="py-5 text-center text-slate-500">暫無持倉</td></tr>`
+        ? `<tr><td colspan="6" class="py-4 text-center text-slate-500">暫無持倉</td></tr>`
         : st.positions.map(p => {
             const pnl = calcUnrealizedPnL(p);
             return `
               <tr>
-                <td class="py-2 pr-1">
-                  <div class="font-bold text-white">${p.symbol}</div>
-                  <span class="inline-block px-1 py-0.5 rounded text-[9px] ${p.side === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${p.side} ${p.leverage}x</span>
-                </td>
-                <td class="py-2 px-1 text-right text-slate-200 font-bold">${p.qty}</td>
-                <td class="py-2 px-1 text-right text-slate-300">${fmtMoney(p.entryPrice)}</td>
-                <td class="py-2 px-1 text-right font-bold ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}</td>
-                <td class="py-2 pl-1 text-right">
-                  <button onclick="closePosition(${p.id})" class="px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded text-[10px] transition">平倉</button>
-                </td>
+                <td class="py-2.5"><span class="font-bold text-white">${p.symbol}</span> <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] ${p.side === 'LONG' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${p.side} ${p.leverage}x</span></td>
+                <td class="py-2.5 text-right text-slate-200">${p.qty}</td>
+                <td class="py-2.5 text-right text-slate-300">${fmtMoney(p.entryPrice)}</td>
+                <td class="py-2.5 text-right text-slate-300">${fmtMoney(p.margin)}</td>
+                <td class="py-2.5 text-right font-bold ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${pnl >= 0 ? '+' : ''}${fmtMoney(pnl)}</td>
+                <td class="py-2.5 text-right"><button onclick="closePosition(${p.id})" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold rounded text-[11px] transition">賣出平倉</button></td>
               </tr>`;
           }).join('');
 
       el.pendingOrders.innerHTML = st.pendingOrders.length === 0 ? '無掛單' : st.pendingOrders.map(o => `
-        <div class="flex justify-between items-center bg-slate-950 p-1.5 rounded border border-slate-800">
-          <span>${o.side} ${o.symbol} ${o.qty}股 @ ${fmtMoney(o.limitPrice)}</span>
-          <button onclick="cancelPending(${o.id})" class="text-rose-400 hover:text-rose-300 ml-1">取消</button>
+        <div class="flex justify-between items-center bg-slate-950 p-2 rounded border border-slate-800">
+          <span>${o.side} ${o.symbol} ${o.qty}股 @ ${fmtMoney(o.limitPrice)} (${o.leverage}x)</span>
+          <button onclick="cancelPending(${o.id})" class="text-rose-400 hover:text-rose-300">取消</button>
         </div>`).join('');
 
       el.tradeHistory.innerHTML = st.tradeHistory.length === 0 ? '尚無交易紀錄' : st.tradeHistory.slice(0, 30).map(t => `
-        <div class="text-slate-300"><span class="text-slate-500 mr-1.5">[${t.time}]</span>${t.text}</div>`).join('');
+        <div class="text-slate-300"><span class="text-slate-500 mr-2">[${t.time}]</span>${t.text}</div>`).join('');
 
       if (priceChart) updateChart();
       st.stocks.forEach(s => s.lastDir = 0);
@@ -1397,14 +1402,18 @@
       runAIAnalysis();
     };
 
-    // ===== 🏆 全球美元排行榜模組 =====
+    // ===== 🏆 全球美元排行榜模組 (已預留 Supabase 串接，目前預設為本機預覽) =====
     const FX_RATES_TO_USD = { US: 1, HK: 7.78, TW: 32.50 };
     const INITIAL_TOTAL_USD =
       MARKET_CONFIG.US.initialCash / FX_RATES_TO_USD.US +
       MARKET_CONFIG.HK.initialCash / FX_RATES_TO_USD.HK +
       MARKET_CONFIG.TW.initialCash / FX_RATES_TO_USD.TW;
 
-    const SUPABASE_CONFIG = { url: '', anonKey: '' };
+    const SUPABASE_CONFIG = {
+      url: '',
+      anonKey: ''
+    };
+
     const isSupabaseReady = () => Boolean(SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey);
 
     const MOCK_LEADERBOARD_PLAYERS = [
@@ -1424,7 +1433,8 @@
       return {
         user_id: currentUser || '__guest__',
         name: currentUser ? currentUser.split('@')[0] : '訪客 (你)',
-        isMe: true, usUsd, hkUsd, twUsd, totalUsd, roi
+        isMe: true,
+        usUsd, hkUsd, twUsd, totalUsd, roi
       };
     }
 
@@ -1442,13 +1452,22 @@
             'Prefer': 'resolution=merge-duplicates'
           },
           body: JSON.stringify({
-            user_id: currentUser, display_name: me.name,
-            us_usd: me.usUsd, hk_usd: me.hkUsd, tw_usd: me.twUsd,
-            total_usd: me.totalUsd, roi: me.roi, updated_at: new Date().toISOString()
+            user_id: currentUser,
+            display_name: me.name,
+            us_usd: me.usUsd,
+            hk_usd: me.hkUsd,
+            tw_usd: me.twUsd,
+            total_usd: me.totalUsd,
+            roi: me.roi,
+            updated_at: new Date().toISOString()
           })
         });
-        if (res.ok && el.lbSyncMsg) el.lbSyncMsg.textContent = `已同步至雲端 (${new Date().toLocaleTimeString()})`;
-      } catch (err) { console.warn('Supabase 上傳失敗:', err); }
+        if (res.ok && el.lbSyncMsg) {
+          el.lbSyncMsg.textContent = `已同步至雲端 (${new Date().toLocaleTimeString()})`;
+        }
+      } catch (err) {
+        console.warn('Supabase 上傳失敗:', err);
+      }
     }
 
     async function fetchLeaderboardData() {
@@ -1465,16 +1484,23 @@
       const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
       try {
         const res = await fetch(`${baseUrl}/rest/v1/leaderboard?select=*&order=total_usd.desc&limit=50`, {
-          headers: { 'apikey': SUPABASE_CONFIG.anonKey, 'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}` }
+          headers: {
+            'apikey': SUPABASE_CONFIG.anonKey,
+            'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
+          }
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const rows = await res.json();
         el.supabaseStatusBadge.textContent = '🟢 Supabase 雲端已連線';
         el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
         return rows.map(r => ({
-          user_id: r.user_id, name: r.display_name,
-          usUsd: Number(r.us_usd), hkUsd: Number(r.hk_usd), twUsd: Number(r.tw_usd),
-          totalUsd: Number(r.total_usd), roi: Number(r.roi),
+          user_id: r.user_id,
+          name: r.display_name,
+          usUsd: Number(r.us_usd),
+          hkUsd: Number(r.hk_usd),
+          twUsd: Number(r.tw_usd),
+          totalUsd: Number(r.total_usd),
+          roi: Number(r.roi),
           isMe: currentUser && r.user_id === currentUser
         }));
       } catch (err) {
@@ -1593,16 +1619,16 @@
 
     el.sideLong.addEventListener('click', () => {
       orderSide = 'LONG';
-      el.sideLong.className = 'py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition';
-      el.sideShort.className = 'py-2 rounded-lg text-xs font-bold bg-slate-800 text-slate-400 hover:text-white transition';
-      el.submitOrderBtn.className = 'w-full py-2.5 rounded-lg font-bold text-sm bg-emerald-600 hover:bg-emerald-500 transition mb-4';
+      el.sideLong.className = 'py-2 rounded-lg text-sm font-bold bg-emerald-600 text-white';
+      el.sideShort.className = 'py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white';
+      el.submitOrderBtn.className = 'w-full py-3 rounded-lg font-bold text-sm bg-emerald-600 hover:bg-emerald-500 transition mb-5';
     });
 
     el.sideShort.addEventListener('click', () => {
       orderSide = 'SHORT';
-      el.sideShort.className = 'py-2 rounded-lg text-xs font-bold bg-rose-600 text-white transition';
-      el.sideLong.className = 'py-2 rounded-lg text-xs font-bold bg-slate-800 text-slate-400 hover:text-white transition';
-      el.submitOrderBtn.className = 'w-full py-2.5 rounded-lg font-bold text-sm bg-rose-600 hover:bg-rose-500 transition mb-4';
+      el.sideShort.className = 'py-2 rounded-lg text-sm font-bold bg-rose-600 text-white';
+      el.sideLong.className = 'py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white';
+      el.submitOrderBtn.className = 'w-full py-3 rounded-lg font-bold text-sm bg-rose-600 hover:bg-rose-500 transition mb-5';
     });
 
     el.orderType.addEventListener('change', () => {
