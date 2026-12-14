@@ -1632,7 +1632,7 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
     el.sideShort.addEventListener('click', () => {
       orderSide = 'SHORT';
       el.sideShort.className = 'py-2 rounded-lg text-sm font-bold bg-rose-600 text-white';
-      el.sideLong.className = 'py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white';
+    el.sideLong.className = 'py-2 rounded-lg text-sm font-bold bg-slate-800 text-slate-400 hover:text-white';
       el.submitOrderBtn.className = 'w-full py-3 rounded-lg font-bold text-sm bg-rose-600 hover:bg-rose-500 transition mb-5';
     });
 
@@ -1647,7 +1647,8 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
     el.leverage.addEventListener('change', renderAll);
     el.limitPrice.addEventListener('input', renderAll);
     el.submitOrderBtn.addEventListener('click', () => {
-        const BASE_COOLDOWN_MS = 30 * 60 * 1000; // 基礎冷卻 30 分鐘
+        
+      const BASE_COOLDOWN_MS = 30 * 60 * 1000; // 基礎冷卻 30 分鐘
   const RESET_TS_KEY = 'global_sim_last_reset_ts';
   const RESET_MULT_KEY = 'global_sim_reset_mult';
   let _isResetting = false; // 防止彈窗重複觸發的鎖
@@ -1738,96 +1739,6 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
   }
   updateResetBtnUI();
   setInterval(updateResetBtnUI, 1000);
- 
-
-  function getResetRemainingMs() {
-    const lastTs = Number(localStorage.getItem(RESET_TS_KEY) || 0);
-    return Math.max(0, RESET_COOLDOWN_MS - (Date.now() - lastTs));
-  }
-
-  function updateResetBtnUI() {
-    if (!el.resetBtn) return;
-    const rem = getResetRemainingMs();
-    if (rem <= 0) {
-      el.resetBtn.textContent = '重置本市場';
-      el.resetBtn.classList.remove('border-amber-500/50', 'text-amber-300');
-    } else {
-      const mins = String(Math.floor(rem / 60000)).padStart(2, '0');
-      const secs = String(Math.floor((rem % 60000) / 1000)).padStart(2, '0');
-      el.resetBtn.textContent = `冷卻 ${mins}:${secs} (強刷-30%)`;
-      el.resetBtn.classList.add('border-amber-500/50', 'text-amber-300');
-    }
-  }
-
-  function resetAccount() {
-    const rem = getResetRemainingMs();
-    const isForce = rem > 0;
-
-    if (isForce) {
-      const mins = Math.ceil(rem / 60000);
-      const ok = confirm(`距離免費重置還需等待約 ${mins} 分鐘。\n確定要「強行刷新」嗎？\n（將扣除重置後三市場總資產的 30% 作為手續費）`);
-      if (!ok) return;
-    } else {
-      if (!confirm('確定要將本市場資產重置為初始資金嗎？（重置後需冷卻 30 分鐘）')) return;
-    }
-
-    // 先將本市場還原為初始狀態
-    marketStates[currentMarket] = createMarketState(currentMarket);
-
-    // 若為冷卻期間強行刷新，扣除三市場全部總資產的 30%
-    if (isForce) {
-      const newTotalUsd = getMyGlobalUsdSummary().totalUsd;
-      let feeUsd = newTotalUsd * 0.30;
-
-      // 優先從剛重置的市場現金扣除，不足部分依序從其他市場現金扣除
-      const order = [currentMarket, ...['US', 'HK', 'TW'].filter(m => m !== currentMarket)];
-      for (const m of order) {
-        if (feeUsd <= 0) break;
-        const rate = FX_RATES_TO_USD[m];
-        const feeLocal = feeUsd * rate;
-        const availCash = marketStates[m].cash || 0;
-        if (availCash >= feeLocal) {
-          marketStates[m].cash = +(availCash - feeLocal).toFixed(2);
-          feeUsd = 0;
-        } else {
-          marketStates[m].cash = 0;
-          feeUsd -= availCash / rate;
-        }
-      }
-    } else {
-      // 免費重置才重新計算 30 分鐘冷卻時間
-      localStorage.setItem(RESET_TS_KEY, String(Date.now()));
-    }
-
-    saveUserData();
-    updateResetBtnUI();
-    el.bankruptModal.classList.add('hidden');
-    el.bankruptModal.classList.remove('flex');
-    switchMarket(currentMarket);
-    if (typeof syncScoreToSupabase === 'function') syncScoreToSupabase();
-  }
-
-  el.resetBtn.addEventListener('click', resetAccount);
-  el.restartBtn.addEventListener('click', resetAccount);
-  updateResetBtnUI();
-  setInterval(updateResetBtnUI, 1000);
- const st = state();
-      if (st.isBankrupt) return;
-      const cur = st.stocks.find(s => s.symbol === st.selectedSymbol);
-      const qty = parseInt(el.orderQty.value);
-      const lev = parseInt(el.leverage.value);
-      if (!qty || qty <= 0) return alert('請輸入正確股數');
-      if (el.orderType.value === 'MARKET') executeOrder(cur.symbol, orderSide, qty, cur.price, lev);
-      else {
-        const lp = parseFloat(el.limitPrice.value);
-        if (!lp || lp <= 0) return alert('請輸入正確限價');
-        st.pendingOrders.push({ id: st.nextId++, symbol: cur.symbol, side: orderSide, qty, limitPrice: lp, leverage: lev });
-        saveUserData();
-      }
-      renderAll();
-    });
-
-    
 
     initChart();
     if (currentUser) loadUserData(currentUser); else { updateAuthUI(); switchMarket('US'); }
