@@ -21,27 +21,51 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-blue-600">
 
-  <!-- 頂部儀表板 -->
+  <!-- 頂部儀表板（左右鎖定佈局：左側帳號與控制、右側財富總覽） -->
   <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-20">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2.5">
-        <span class="text-lg font-bold tracking-tight text-white">GLOBAL <span class="text-blue-400">AI SIM</span></span>
+    <div class="max-w-7xl mx-auto px-4 py-2.5 grid grid-cols-1 lg:grid-cols-[1fr_auto] items-center gap-3">
+      
+      <!-- 左側鎖定區：市場切換、狀態列 ＋ 帳號與控制欄 -->
+      <div class="flex flex-col gap-2 min-w-0">
+        <!-- 左上：品牌與市場狀態 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-lg font-bold tracking-tight text-white shrink-0">GLOBAL <span class="text-blue-400">AI SIM</span></span>
 
-        <div class="flex items-center bg-slate-950 border border-slate-700 rounded-lg p-0.5 text-xs font-semibold">
-          <button id="tab-US" onclick="switchMarket('US')" class="px-2.5 py-1 rounded-md transition bg-blue-600 text-white">🇺🇸 美股</button>
-          <button id="tab-HK" onclick="switchMarket('HK')" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">🇭🇰 港股</button>
-          <button id="tab-TW" onclick="switchMarket('TW')" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">🇹🇼 台股</button>
+          <div class="flex items-center bg-slate-950 border border-slate-700 rounded-lg p-0.5 text-xs font-semibold shrink-0">
+            <button id="tab-US" onclick="switchMarket('US')" class="px-2.5 py-1 rounded-md transition bg-blue-600 text-white">🇺🇸 美股</button>
+            <button id="tab-HK" onclick="switchMarket('HK')" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">🇭🇰 港股</button>
+            <button id="tab-TW" onclick="switchMarket('TW')" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">🇹🇼 台股</button>
+          </div>
+
+          <button id="random-sim-btn" class="text-xs font-semibold px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 border border-amber-500/40 cursor-pointer transition shrink-0">
+            🎲 隨機 7 天內開市模擬
+          </button>
+          <span id="mode-clock" class="text-xs font-mono text-slate-300 bg-slate-800/80 px-2.5 py-1 rounded border border-slate-700 truncate max-w-[280px]">
+            初始化中...
+          </span>
         </div>
 
-        <button id="random-sim-btn" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 border border-amber-500/40 cursor-pointer transition">
-          🎲 隨機 7 天內開市模擬
-        </button>
-        <span id="mode-clock" class="text-xs font-mono text-slate-300 bg-slate-800/80 px-2.5 py-1 rounded border border-slate-700">
-          初始化中...
-        </span>
+        <!-- 左下：帳號與控制欄（永遠鎖定在左側） -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="open-login-btn" class="bg-blue-600 hover:bg-blue-500 text-xs font-medium px-3 py-1.5 rounded transition shrink-0">
+            登入帳號
+          </button>
+          <button id="open-leaderboard-btn" class="bg-amber-600 hover:bg-amber-500 text-xs font-semibold px-3 py-1.5 rounded transition shrink-0">
+            🏆 全球排行榜
+          </button>
+          <input id="api-key-input" type="password" placeholder="Finnhub API Key"
+            class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs w-36 focus:outline-none focus:border-blue-500 shrink-0" />
+          <button id="connect-btn" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-medium px-3 py-1.5 rounded transition shrink-0">
+            連線實時
+          </button>
+          <button id="reset-btn" class="bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded border border-slate-700 transition shrink-0">
+            重置本市場
+          </button>
+        </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-4 text-sm font-mono">
+      <!-- 右側鎖定區：財富總覽（永遠鎖定在右側，不換行、不對調） -->
+      <div class="flex items-center justify-end gap-4 text-sm font-mono bg-slate-950/60 border border-slate-800 rounded-xl px-4 py-2 shrink-0 whitespace-nowrap">
         <div>
           <span class="text-slate-400 text-[11px] block">總淨值 (Equity)</span>
           <span id="equity-val" class="text-base font-bold text-white">$50,000.00</span>
@@ -60,22 +84,6 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <input id="api-key-input" type="password" placeholder="Finnhub API Key"
-          class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs w-36 focus:outline-none focus:border-blue-500" />
-        <button id="connect-btn" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-medium px-3 py-1.5 rounded transition">
-          連線實時
-        </button>
-        <button id="reset-btn" class="bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded border border-slate-700 transition">
-          重置本市場
-        </button>
-        <button id="open-leaderboard-btn" class="bg-amber-600 hover:bg-amber-500 text-xs font-semibold px-3 py-1.5 rounded transition">
-          🏆 全球排行榜
-        </button>
-        <button id="open-login-btn" class="bg-blue-600 hover:bg-blue-500 text-xs font-medium px-3 py-1.5 rounded transition">
-          登入帳號
-        </button>
-      </div>
     </div>
   </header>
 
@@ -207,7 +215,7 @@
 
     <!-- 右側 (5欄)：下單面板 -->
     <section class="lg:col-span-5 space-y-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 sticky top-20">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 sticky top-28">
         <div class="flex justify-between items-center mb-4">
           <div>
             <span id="order-symbol" class="text-2xl font-bold text-white">NVDA</span>
@@ -617,12 +625,12 @@
 
     function updateAuthUI() {
       if (currentUser) {
-        el.openLoginBtn.textContent = `👤 ${currentUser.split('@')[0]}`;
-        el.openLoginBtn.className = 'bg-indigo-600 hover:bg-indigo-500 text-xs font-medium px-3 py-1.5 rounded transition max-w-[130px] truncate';
+        el.openLoginBtn.textContent = `😎 ${currentUser.split('@')[0]}`;
+        el.openLoginBtn.className = 'bg-indigo-600 hover:bg-indigo-500 text-xs font-medium px-3 py-1.5 rounded transition max-w-[130px] truncate shrink-0';
         el.logoutBtn.classList.remove('hidden');
       } else {
         el.openLoginBtn.textContent = '登入帳號';
-        el.openLoginBtn.className = 'bg-blue-600 hover:bg-blue-500 text-xs font-medium px-3 py-1.5 rounded transition';
+        el.openLoginBtn.className = 'bg-blue-600 hover:bg-blue-500 text-xs font-medium px-3 py-1.5 rounded transition shrink-0';
         el.logoutBtn.classList.add('hidden');
       }
     }
@@ -850,13 +858,13 @@
       const isMarketClosed = quoteUnixSec && (nowSec - quoteUnixSec > 900) && !hasRecentWs;
 
       if (hasRecentWs) {
-        el.modeClock.textContent = `🟢 實時推播中 (同步 ${nowStr})`;
+        el.modeClock.textContent = `🟢 實時推播中 (${nowStr})`;
       } else if (isMarketClosed) {
         const lastDate = new Date(quoteUnixSec * 1000);
         const lastStr = `${String(lastDate.getMonth() + 1).padStart(2, '0')}/${String(lastDate.getDate()).padStart(2, '0')} ${String(lastDate.getHours()).padStart(2, '0')}:${String(lastDate.getMinutes()).padStart(2, '0')}`;
-        el.modeClock.textContent = `🟢 已連線 Finnhub (休市中 · 收盤報價 ${lastStr})`;
+        el.modeClock.textContent = `🟢 Finnhub 休市中 (${lastStr})`;
       } else {
-        el.modeClock.textContent = `🟢 已連線 Finnhub (每3秒同步 · ${nowStr})`;
+        el.modeClock.textContent = `🟢 Finnhub 已連線 (${nowStr})`;
       }
     }
 
@@ -922,14 +930,12 @@
               s.prevClose = q.pc || q.c;
 
               if (wasSim) {
-                // 首次從模擬切入實時：使用真實昨收與現價建立基準，不再產生亂數假曲線
                 s.lastDir = 0;
                 s.history = [
                   { time: '昨收', price: s.prevClose },
                   { time: nowLabel, price: s.price }
                 ];
               } else {
-                // 已在實時模式重複點擊：保留現有真實曲線，僅在價格有變動時追加新點
                 s.lastDir = q.c > prevPrice ? 1 : (q.c < prevPrice ? -1 : 0);
                 if (q.c !== prevPrice) {
                   s.history.push({ time: nowLabel, price: q.c });
@@ -940,7 +946,6 @@
           } catch (e) { console.warn(s.symbol, e); }
         }
 
-        // 若 WebSocket 尚未開啟或已斷線才重連
         if (!ws || ws.readyState !== WebSocket.OPEN) {
           if (ws) ws.close();
           ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(apiKey)}`);
