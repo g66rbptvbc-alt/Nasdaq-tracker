@@ -1511,8 +1511,8 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
         }));
       } catch (err) {
         console.warn('Supabase 讀取失敗:', err);
-        el.supabaseStatusBadge.textContent = '🔴 Supabase 連線失敗';
-        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        el.supabaseStatusBadge.textContent = `🔴 失敗: ${err.message || err}`;
+        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30`;
         return [];
       }
     }
