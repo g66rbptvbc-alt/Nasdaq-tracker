@@ -1646,10 +1646,99 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
     el.orderQty.addEventListener('input', renderAll);
     el.leverage.addEventListener('change', renderAll);
     el.limitPrice.addEventListener('input', renderAll);
-
     el.submitOrderBtn.addEventListener('click', () => {
-       const RESET_COOLDOWN_MS = 30 * 60 * 1000; // 30 分鐘冷卻
+        const BASE_COOLDOWN_MS = 30 * 60 * 1000; // 基礎冷卻 30 分鐘
   const RESET_TS_KEY = 'global_sim_last_reset_ts';
+  const RESET_MULT_KEY = 'global_sim_reset_mult';
+  let _isResetting = false; // 防止彈窗重複觸發的鎖
+
+  function getResetMultiplier() {
+    const m = Number(localStorage.getItem(RESET_MULT_KEY) || 1);
+    return m >= 1 ? m : 1;
+  }
+
+  function getResetRemainingMs() {
+    const lastTs = Number(localStorage.getItem(RESET_TS_KEY) || 0);
+    if (!lastTs) return 0;
+    const totalCooldown = BASE_COOLDOWN_MS * getResetMultiplier();
+    return Math.max(0, totalCooldown - (Date.now() - lastTs));
+  }
+
+  function formatCooldownTime(ms) {
+    const totalSec = Math.ceil(ms / 1000);
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const secs = String(totalSec % 60).padStart(2, '0');
+    return hrs > 0 ? `${hrs}:${mins}:${secs}` : `${mins}:${secs}`;
+  }
+
+  function updateResetBtnUI() {
+    if (!el.resetBtn) return;
+    const rem = getResetRemainingMs();
+    if (rem <= 0) {
+      el.resetBtn.textContent = '重置本市場';
+      el.resetBtn.classList.remove('border-amber-500/50', 'text-amber-300');
+    } else {
+      el.resetBtn.textContent = `冷卻 ${formatCooldownTime(rem)} (強刷×2)`;
+      el.resetBtn.classList.add('border-amber-500/50', 'text-amber-300');
+    }
+  }
+
+  function resetAccount() {
+    if (_isResetting) return;
+    _isResetting = true;
+
+    try {
+      const rem = getResetRemainingMs();
+      const isForce = rem > 0;
+      const curMult = getResetMultiplier();
+
+      if (isForce) {
+        const remMins = Math.ceil(rem / 60000);
+        const nextMult = curMult * 2;
+        const nextMins = 30 * nextMult;
+        const ok = confirm(
+          `目前仍在冷卻中（剩餘約 ${remMins} 分鐘）。\n` +
+          `確定要「強行刷新」本市場為初始資金嗎？\n` +
+          `（代價：冷卻時間將翻倍延長為 ${nextMins} 分鐘！）`
+        );
+        if (!ok) return;
+
+        localStorage.setItem(RESET_MULT_KEY, String(nextMult));
+        localStorage.setItem(RESET_TS_KEY, String(Date.now()));
+      } else {
+        const ok = confirm('確定要將本市場資產重置為初始資金嗎？（重置後需冷卻 30 分鐘）');
+        if (!ok) return;
+
+        // 正常冷卻結束後重置，倍數恢復為 1 倍（30 分鐘）
+        localStorage.setItem(RESET_MULT_KEY, '1');
+        localStorage.setItem(RESET_TS_KEY, String(Date.now()));
+      }
+
+      // 三個市場皆採用相同規則：還原當前市場為初始資金
+      marketStates[currentMarket] = createMarketState(currentMarket);
+      saveUserData();
+      updateResetBtnUI();
+      el.bankruptModal.classList.add('hidden');
+      el.bankruptModal.classList.remove('flex');
+      switchMarket(currentMarket);
+      if (typeof syncScoreToSupabase === 'function') syncScoreToSupabase();
+    } finally {
+      _isResetting = false;
+    }
+  }
+
+  if (el.resetBtn && !el.resetBtn.dataset.resetBound) {
+    el.resetBtn.dataset.resetBound = '1';
+    el.resetBtn.addEventListener('click', resetAccount);
+  }
+  if (el.restartBtn && !el.restartBtn.dataset.resetBound) {
+    el.restartBtn.dataset.resetBound = '1';
+    el.restartBtn.addEventListener('click', resetAccount);
+  }
+  updateResetBtnUI();
+  setInterval(updateResetBtnUI, 1000);
+ 
 
   function getResetRemainingMs() {
     const lastTs = Number(localStorage.getItem(RESET_TS_KEY) || 0);
