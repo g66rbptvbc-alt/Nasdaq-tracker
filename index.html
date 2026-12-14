@@ -1403,7 +1403,7 @@
       runAIAnalysis();
     };
 
-    // ===== 🏆 全球美元排行榜模組 (已預留 Supabase 串接，目前預設為本機預覽) =====
+    // ===== 🏆 全球美元排行榜模組 (已預留 Supabase 串接) =====
     const FX_RATES_TO_USD = { US: 1, HK: 7.78, TW: 32.50 };
     const INITIAL_TOTAL_USD =
       MARKET_CONFIG.US.initialCash / FX_RATES_TO_USD.US +
@@ -1411,16 +1411,14 @@
       MARKET_CONFIG.TW.initialCash / FX_RATES_TO_USD.TW;
 
     const SUPABASE_URL = 'https://wuqpltmwtklbajbtzjno.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_BUJyAEaAl_8P53mp_8Ma5w_zAQTqjH1';
+    const SUPABASE_ANON_KEY = 'sb_publishable_BUJyAEaAl_8P53mp_8Ma5w_zAQTqjH1';
 
-// 保留原本的物件結構，確保後面原本的程式碼不會壞掉
-const SUPABASE_CONFIG = {
-  url: SUPABASE_URL,
-  anonKey: SUPABASE_ANON_KEY
-};
+    const SUPABASE_CONFIG = {
+      url: SUPABASE_URL,
+      anonKey: SUPABASE_ANON_KEY
+    };
 
-const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-
+    const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
     const MOCK_LEADERBOARD_PLAYERS = [
       { user_id: 'mock1', name: 'QuantMaster_HK', usUsd: 68420.50, hkUsd: 31250.00, twUsd: 19840.20 },
@@ -1444,77 +1442,77 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
       };
     }
 
-      let _sbClient = null;
-  function getSbClient() {
-    if (!_sbClient && isSupabaseReady() && window.supabase) {
-      _sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
-    }
-    return _sbClient;
-  }
-
-  async function syncScoreToSupabase() {
-    const sb = getSbClient();
-    if (!sb || !currentUser) return;
-    const me = getMyGlobalUsdSummary();
-    try {
-      const { error } = await sb.from('leaderboard').upsert({
-        user_id: currentUser,
-        display_name: me.name,
-        us_usd: me.usUsd,
-        hk_usd: me.hkUsd,
-        tw_usd: me.twUsd,
-        total_usd: me.totalUsd,
-        roi: me.roi,
-        updated_at: new Date().toISOString()
-      });
-      if (!error && el.lbSyncMsg) {
-        el.lbSyncMsg.textContent = `已同步至雲端 (${new Date().toLocaleTimeString()})`;
+    let _sbClient = null;
+    function getSbClient() {
+      if (!_sbClient && isSupabaseReady() && window.supabase) {
+        _sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
       }
-    } catch (err) {
-      console.warn('Supabase 上傳失敗:', err);
-    }
-  }
-
-  async function fetchLeaderboardData() {
-    const sb = getSbClient();
-    if (!sb) {
-      el.supabaseStatusBadge.textContent = '🟡 本機預覽模式 (待連接 Supabase)';
-      el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
-      return MOCK_LEADERBOARD_PLAYERS.map(p => {
-        const totalUsd = p.usUsd + p.hkUsd + p.twUsd;
-        const roi = ((totalUsd - INITIAL_TOTAL_USD) / INITIAL_TOTAL_USD) * 100;
-        return { ...p, totalUsd, roi, isMe: false };
-      });
+      return _sbClient;
     }
 
-    try {
-      const { data: rows, error } = await sb
-        .from('leaderboard')
-        .select('*')
-        .order('total_usd', { ascending: false })
-        .limit(50);
-
-      if (error) throw error;
-
-      el.supabaseStatusBadge.textContent = '🟢 Supabase 雲端已連線';
-      el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-      return (rows || []).map(r => ({
-        user_id: r.user_id,
-        name: r.display_name,
-        usUsd: Number(r.us_usd),
-        hkUsd: Number(r.hk_usd),
-        twUsd: Number(r.tw_usd),
-        totalUsd: Number(r.total_usd),
-        roi: Number(r.roi),
-        isMe: currentUser && r.user_id === currentUser
-      }));
-    } catch (err) {
-      console.warn('Supabase 讀取失敗:', err);
-      el.supabaseStatusBadge.textContent = '🔴 失敗: ' + (err.message || err);
-      el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
-      return [];
+    async function syncScoreToSupabase() {
+      const sb = getSbClient();
+      if (!sb || !currentUser) return;
+      const me = getMyGlobalUsdSummary();
+      try {
+        const { error } = await sb.from('leaderboard').upsert({
+          user_id: currentUser,
+          display_name: me.name,
+          us_usd: me.usUsd,
+          hk_usd: me.hkUsd,
+          tw_usd: me.twUsd,
+          total_usd: me.totalUsd,
+          roi: me.roi,
+          updated_at: new Date().toISOString()
+        });
+        if (!error && el.lbSyncMsg) {
+          el.lbSyncMsg.textContent = `已同步至雲端 (${new Date().toLocaleTimeString()})`;
+        }
+      } catch (err) {
+        console.warn('Supabase 上傳失敗:', err);
+      }
     }
-  }
+
+    async function fetchLeaderboardData() {
+      const sb = getSbClient();
+      if (!sb) {
+        el.supabaseStatusBadge.textContent = '🟡 本機預覽模式 (待連接 Supabase)';
+        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        return MOCK_LEADERBOARD_PLAYERS.map(p => {
+          const totalUsd = p.usUsd + p.hkUsd + p.twUsd;
+          const roi = ((totalUsd - INITIAL_TOTAL_USD) / INITIAL_TOTAL_USD) * 100;
+          return { ...p, totalUsd, roi, isMe: false };
+        });
+      }
+
+      try {
+        const { data: rows, error } = await sb
+          .from('leaderboard')
+          .select('*')
+          .order('total_usd', { ascending: false })
+          .limit(50);
+
+        if (error) throw error;
+
+        el.supabaseStatusBadge.textContent = '🟢 Supabase 雲端已連線';
+        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        return (rows || []).map(r => ({
+          user_id: r.user_id,
+          name: r.display_name,
+          usUsd: Number(r.us_usd),
+          hkUsd: Number(r.hk_usd),
+          twUsd: Number(r.tw_usd),
+          totalUsd: Number(r.total_usd),
+          roi: Number(r.roi),
+          isMe: currentUser && r.user_id === currentUser
+        }));
+      } catch (err) {
+        console.warn('Supabase 讀取失敗:', err);
+        el.supabaseStatusBadge.textContent = '🔴 失敗: ' + (err.message || err);
+        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        return [];
+      }
+    }
 
     async function renderLeaderboard() {
       if (isSupabaseReady() && currentUser) await syncScoreToSupabase();
@@ -1648,81 +1646,7 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
     el.limitPrice.addEventListener('input', renderAll);
 
     el.submitOrderBtn.addEventListener('click', () => {
-       const RESET_COOLDOWN_MS = 30 * 60 * 1000; // 30 分鐘冷卻
-  const RESET_TS_KEY = 'global_sim_last_reset_ts';
-
-  function getResetRemainingMs() {
-    const lastTs = Number(localStorage.getItem(RESET_TS_KEY) || 0);
-    return Math.max(0, RESET_COOLDOWN_MS - (Date.now() - lastTs));
-  }
-
-  function updateResetBtnUI() {
-    if (!el.resetBtn) return;
-    const rem = getResetRemainingMs();
-    if (rem <= 0) {
-      el.resetBtn.textContent = '重置本市場';
-      el.resetBtn.classList.remove('border-amber-500/50', 'text-amber-300');
-    } else {
-      const mins = String(Math.floor(rem / 60000)).padStart(2, '0');
-      const secs = String(Math.floor((rem % 60000) / 1000)).padStart(2, '0');
-      el.resetBtn.textContent = `冷卻 ${mins}:${secs} (強刷-30%)`;
-      el.resetBtn.classList.add('border-amber-500/50', 'text-amber-300');
-    }
-  }
-
-  function resetAccount() {
-    const rem = getResetRemainingMs();
-    const isForce = rem > 0;
-
-    if (isForce) {
-      const mins = Math.ceil(rem / 60000);
-      const ok = confirm(`距離免費重置還需等待約 ${mins} 分鐘。\n確定要「強行刷新」嗎？\n（將扣除重置後三市場總資產的 30% 作為手續費）`);
-      if (!ok) return;
-    } else {
-      if (!confirm('確定要將本市場資產重置為初始資金嗎？（重置後需冷卻 30 分鐘）')) return;
-    }
-
-    // 先將本市場還原為初始狀態
-    marketStates[currentMarket] = createMarketState(currentMarket);
-
-    // 若為冷卻期間強行刷新，扣除三市場全部總資產的 30%
-    if (isForce) {
-      const newTotalUsd = getMyGlobalUsdSummary().totalUsd;
-      let feeUsd = newTotalUsd * 0.30;
-
-      // 優先從剛重置的市場現金扣除，不足部分依序從其他市場現金扣除
-      const order = [currentMarket, ...['US', 'HK', 'TW'].filter(m => m !== currentMarket)];
-      for (const m of order) {
-        if (feeUsd <= 0) break;
-        const rate = FX_RATES_TO_USD[m];
-        const feeLocal = feeUsd * rate;
-        const availCash = marketStates[m].cash || 0;
-        if (availCash >= feeLocal) {
-          marketStates[m].cash = +(availCash - feeLocal).toFixed(2);
-          feeUsd = 0;
-        } else {
-          marketStates[m].cash = 0;
-          feeUsd -= availCash / rate;
-        }
-      }
-    } else {
-      // 免費重置才重新計算 30 分鐘冷卻時間
-      localStorage.setItem(RESET_TS_KEY, String(Date.now()));
-    }
-
-    saveUserData();
-    updateResetBtnUI();
-    el.bankruptModal.classList.add('hidden');
-    el.bankruptModal.classList.remove('flex');
-    switchMarket(currentMarket);
-    if (typeof syncScoreToSupabase === 'function') syncScoreToSupabase();
-  }
-
-  el.resetBtn.addEventListener('click', resetAccount);
-  el.restartBtn.addEventListener('click', resetAccount);
-  updateResetBtnUI();
-  setInterval(updateResetBtnUI, 1000);
- const st = state();
+      const st = state();
       if (st.isBankrupt) return;
       const cur = st.stocks.find(s => s.symbol === st.selectedSymbol);
       const qty = parseInt(el.orderQty.value);
@@ -1738,7 +1662,37 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
       renderAll();
     });
 
-    
+    // ===== 重置本市場（僅彈窗確認，無冷卻限制） =====
+    let _isResetting = false;
+
+    function resetAccount() {
+      if (_isResetting) return;
+      _isResetting = true;
+      try {
+        const mktName = cfg().name;
+        const initCashStr = fmtMoney(cfg().initialCash);
+        const ok = confirm(`確定要重置【${mktName}】市場嗎？\n重置後本市場所有持倉與掛單將清空，資金將恢復為 ${initCashStr}。`);
+        if (!ok) return;
+
+        marketStates[currentMarket] = createMarketState(currentMarket);
+        saveUserData();
+        el.bankruptModal.classList.add('hidden');
+        el.bankruptModal.classList.remove('flex');
+        switchMarket(currentMarket);
+        if (typeof syncScoreToSupabase === 'function') syncScoreToSupabase();
+      } finally {
+        _isResetting = false;
+      }
+    }
+
+    if (el.resetBtn && !el.resetBtn.dataset.resetBound) {
+      el.resetBtn.dataset.resetBound = '1';
+      el.resetBtn.addEventListener('click', resetAccount);
+    }
+    if (el.restartBtn && !el.restartBtn.dataset.resetBound) {
+      el.restartBtn.dataset.resetBound = '1';
+      el.restartBtn.addEventListener('click', resetAccount);
+    }
 
     initChart();
     if (currentUser) loadUserData(currentUser); else { updateAuthUI(); switchMarket('US'); }
