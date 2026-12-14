@@ -1647,7 +1647,22 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
     el.leverage.addEventListener('change', renderAll);
     el.limitPrice.addEventListener('input', renderAll);
     el.submitOrderBtn.addEventListener('click', () => {
-        
+          const st = state();
+    if (st.isBankrupt) return;
+    const cur = st.stocks.find(s => s.symbol === st.selectedSymbol);
+    const qty = parseInt(el.orderQty.value);
+    const lev = parseInt(el.leverage.value);
+    if (!qty || qty <= 0) return alert('請輸入正確股數');
+    if (el.orderType.value === 'MARKET') executeOrder(cur.symbol, orderSide, qty, cur.price, lev);
+    else {
+      const lp = parseFloat(el.limitPrice.value);
+      if (!lp || lp <= 0) return alert('請輸入正確限價');
+      st.pendingOrders.push({ id: st.nextId++, symbol: cur.symbol, side: orderSide, qty, limitPrice: lp, leverage: lev });
+      saveUserData();
+    }
+    renderAll();
+  });
+                                                                                                                                                                                  
       const BASE_COOLDOWN_MS = 30 * 60 * 1000; // 基礎冷卻 30 分鐘
   const RESET_TS_KEY = 'global_sim_last_reset_ts';
   const RESET_MULT_KEY = 'global_sim_reset_mult';
