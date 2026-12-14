@@ -1447,7 +1447,7 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
       let _sbClient = null;
   function getSbClient() {
     if (!_sbClient && isSupabaseReady() && window.supabase) {
-      _sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      _sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
     }
     return _sbClient;
   }
@@ -1514,7 +1514,6 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
       el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
       return [];
     }
-  }
   }
 
     async function renderLeaderboard() {
