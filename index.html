@@ -93,31 +93,53 @@
     <!-- 左側 (7欄) -->
     <section class="lg:col-span-7 space-y-5">
 
-      <!-- 1. 股票實時走勢曲線 -->
+      <!-- 1. 多週期 K 線與分時走勢圖（分時 / 日K / 週K / 年K） -->
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
           <div class="flex items-baseline gap-2">
             <span id="chart-symbol" class="text-xl font-bold text-white">NVDA</span>
             <span id="chart-name" class="text-xs text-slate-400">NVIDIA Corp.</span>
             <span id="chart-price" class="text-xl font-mono font-bold text-white ml-2">$0.00</span>
             <span id="chart-change" class="text-xs font-mono font-semibold px-1.5 py-0.5 rounded">0.00%</span>
           </div>
-          <span class="text-[11px] text-slate-400 font-mono">實時分時曲線 (點擊下方股票切換)</span>
+
+          <!-- 時間週期切換鈕 -->
+          <div class="flex items-center bg-slate-950 border border-slate-700 rounded-lg p-0.5 text-xs font-semibold">
+            <button id="tf-INTRA" onclick="setTimeframe('INTRA')" class="px-2.5 py-1 rounded-md transition bg-blue-600 text-white">分時</button>
+            <button id="tf-DAY" onclick="setTimeframe('DAY')" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">日K</button>
+            <button id="tf-WEEK" onclick="setTimeframe('WEEK')" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">週K</button>
+            <button id="tf-YEAR" onclick="setTimeframe('YEAR')" class="px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white">年K</button>
+          </div>
         </div>
-        <div class="relative h-56 w-full">
+
+        <!-- K 線 OHLC 資訊列 -->
+        <div id="kline-ohlc-bar" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400 mb-2 bg-slate-950/60 border border-slate-800/80 rounded-lg px-3 py-1.5">
+          <span>週期：<b id="ohlc-tf-label" class="text-slate-200">實時分時曲線</b></span>
+          <span>開盤：<b id="ohlc-open" class="text-slate-200">--</b></span>
+          <span>最高：<b id="ohlc-high" class="text-emerald-400">--</b></span>
+          <span>最低：<b id="ohlc-low" class="text-rose-400">--</b></span>
+          <span>收盤：<b id="ohlc-close" class="text-white">--</b></span>
+        </div>
+
+        <div class="relative h-60 w-full">
           <canvas id="price-chart"></canvas>
         </div>
       </div>
 
-      <!-- 2. AI 智能策略分析面板 -->
+      <!-- 2. AI 智能策略分析面板（支援 DeepSeek / OpenRouter / Gemini） -->
       <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 border border-indigo-500/30 rounded-xl p-4">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
           <div class="flex items-center gap-2">
             <span class="text-base">✨</span>
             <h3 class="text-sm font-bold text-indigo-300 tracking-wide">AI 智能策略分析 (<span id="ai-target-symbol">NVDA</span>)</h3>
           </div>
-          <div class="flex items-center gap-2">
-            <input id="gemini-key-input" type="password" placeholder="Gemini API Key (選填)"
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="ai-provider" class="bg-slate-950/80 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="deepseek">DeepSeek (香港直連)</option>
+              <option value="openrouter">OpenRouter (香港直連)</option>
+              <option value="gemini">Gemini</option>
+            </select>
+            <input id="ai-key-input" type="password" placeholder="API Key (選填)"
               class="bg-slate-950/80 border border-slate-700 rounded px-2 py-1 text-[11px] w-36 focus:outline-none focus:border-indigo-500" />
             <button id="ai-analyze-btn" class="bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold px-3 py-1 rounded transition">
               重新分析
@@ -446,9 +468,74 @@
       return pts;
     }
 
+    // 生成日K、週K、年K 歷史 OHLC 數據，並與當前最新價無縫銜接
+    function generateKlines(latestPrice, volFactor = 0.005, count = 40, modeType = 'DAY') {
+      const stepScale = modeType === 'YEAR' ? 14 : (modeType === 'WEEK' ? 4.8 : 2.1);
+      const closes = [latestPrice];
+      let p = latestPrice;
+
+      // 往回推算歷史收盤價
+      for (let i = 1; i < count; i++) {
+        const drift = modeType === 'YEAR' ? -0.06 : -0.002;
+        const pct = drift + (Math.random() - 0.5) * volFactor * stepScale * 2;
+        p = Math.max(1, +(p / (1 + pct)).toFixed(2));
+        closes.unshift(p);
+      }
+
+      const now = new Date();
+      const bars = [];
+      for (let i = 0; i < count; i++) {
+        const close = closes[i];
+        const open = i === 0
+          ? +(close * (1 + (Math.random() - 0.5) * volFactor * stepScale)).toFixed(2)
+          : +(closes[i - 1] * (1 + (Math.random() - 0.5) * volFactor * 0.6)).toFixed(2);
+        const wick = Math.abs(close - open) * (0.35 + Math.random() * 0.9) + close * volFactor * stepScale * 0.45;
+        const high = +(Math.max(open, close) + wick).toFixed(2);
+        const low = Math.max(0.5, +(Math.min(open, close) - wick * (0.6 + Math.random() * 0.6)).toFixed(2));
+
+        let label = '';
+        const offset = count - 1 - i;
+        if (modeType === 'DAY') {
+          const d = new Date(now);
+          d.setDate(now.getDate() - Math.round(offset * 1.4));
+          label = `${d.getMonth() + 1}/${d.getDate()}`;
+        } else if (modeType === 'WEEK') {
+          const d = new Date(now);
+          d.setDate(now.getDate() - offset * 7);
+          label = `${d.getFullYear().toString().slice(-2)}/${d.getMonth() + 1}/${d.getDate()}`;
+        } else {
+          label = `${now.getFullYear() - offset}年`;
+        }
+        bars.push({ label, o: open, h: high, l: low, c: close });
+      }
+      return bars;
+    }
+
+    function initStockKlines(stock) {
+      stock.dayK = generateKlines(stock.price, stock.volFactor, 45, 'DAY');
+      stock.weekK = generateKlines(stock.price, stock.volFactor, 36, 'WEEK');
+      stock.yearK = generateKlines(stock.price, stock.volFactor, 8, 'YEAR');
+    }
+
+    // 價格跳動時同步更新日K / 週K / 年K 最新一根 K 棒
+    function updateLatestKlineBar(stock, newPrice) {
+      ['dayK', 'weekK', 'yearK'].forEach(kKey => {
+        const arr = stock[kKey];
+        if (!arr || arr.length === 0) return;
+        const last = arr[arr.length - 1];
+        last.c = newPrice;
+        if (newPrice > last.h) last.h = newPrice;
+        if (newPrice < last.l) last.l = newPrice;
+      });
+    }
+
     function createMarketState(mktKey) {
       const c = MARKET_CONFIG[mktKey];
-      const stocks = c.defaultStocks.map(s => ({ ...s, lastDir: 0, history: initHistory(s.price, s.volFactor) }));
+      const stocks = c.defaultStocks.map(s => {
+        const item = { ...s, lastDir: 0, history: initHistory(s.price, s.volFactor) };
+        initStockKlines(item);
+        return item;
+      });
       return {
         cash: c.initialCash, positions: [], pendingOrders: [], tradeHistory: [],
         nextId: 1, isBankrupt: false, stocks, customStocks: [], selectedSymbol: stocks[0].symbol
@@ -456,6 +543,7 @@
     }
 
     let currentMarket = 'US';
+    let currentTimeframe = 'INTRA'; // 'INTRA' | 'DAY' | 'WEEK' | 'YEAR'
     let marketStates = { US: createMarketState('US'), HK: createMarketState('HK'), TW: createMarketState('TW') };
     const cfg = () => MARKET_CONFIG[currentMarket];
     const state = () => marketStates[currentMarket];
@@ -509,8 +597,14 @@
       chartName: document.getElementById('chart-name'),
       chartPrice: document.getElementById('chart-price'),
       chartChange: document.getElementById('chart-change'),
+      ohlcTfLabel: document.getElementById('ohlc-tf-label'),
+      ohlcOpen: document.getElementById('ohlc-open'),
+      ohlcHigh: document.getElementById('ohlc-high'),
+      ohlcLow: document.getElementById('ohlc-low'),
+      ohlcClose: document.getElementById('ohlc-close'),
       aiTargetSymbol: document.getElementById('ai-target-symbol'),
-      geminiKeyInput: document.getElementById('gemini-key-input'),
+      aiProvider: document.getElementById('ai-provider'),
+      aiKeyInput: document.getElementById('ai-key-input'),
       aiAnalyzeBtn: document.getElementById('ai-analyze-btn'),
       aiRisk: document.getElementById('ai-risk'),
       aiReturn: document.getElementById('ai-return'),
@@ -547,6 +641,19 @@
       void domEl.offsetWidth;
       domEl.classList.add(dir > 0 ? 'price-up' : 'price-down');
     }
+
+    window.setTimeframe = function(tf) {
+      currentTimeframe = tf;
+      ['INTRA', 'DAY', 'WEEK', 'YEAR'].forEach(k => {
+        const btn = document.getElementById(`tf-${k}`);
+        if (btn) {
+          btn.className = k === tf
+            ? 'px-2.5 py-1 rounded-md transition bg-blue-600 text-white'
+            : 'px-2.5 py-1 rounded-md transition text-slate-400 hover:text-white';
+        }
+      });
+      updateChart();
+    };
 
     window.switchMarket = function(mktKey) {
       if (!MARKET_CONFIG[mktKey]) return;
@@ -612,7 +719,9 @@
             ms.customStocks = Array.isArray(d.customStocks) ? d.customStocks : [];
             ms.customStocks.forEach(cs => {
               if (!ms.stocks.some(st => st.symbol === cs.symbol)) {
-                ms.stocks.push({ ...cs, lastDir: 0, history: initHistory(cs.price, cs.volFactor || 0.0055) });
+                const newSt = { ...cs, lastDir: 0, history: initHistory(cs.price, cs.volFactor || 0.0055) };
+                initStockKlines(newSt);
+                ms.stocks.push(newSt);
               }
             });
           });
@@ -625,7 +734,7 @@
 
     function updateAuthUI() {
       if (currentUser) {
-        el.openLoginBtn.textContent = `😎 ${currentUser.split('@')[0]}`;
+        el.openLoginBtn.textContent = `👤 ${currentUser.split('@')[0]}`;
         el.openLoginBtn.className = 'bg-indigo-600 hover:bg-indigo-500 text-xs font-medium px-3 py-1.5 rounded transition max-w-[130px] truncate shrink-0';
         el.logoutBtn.classList.remove('hidden');
       } else {
@@ -639,20 +748,44 @@
       const ctx = document.getElementById('price-chart').getContext('2d');
       priceChart = new Chart(ctx, {
         type: 'line',
-        data: {
-          labels: [],
-          datasets: [{
-            label: '價格', data: [], borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.12)',
-            borderWidth: 2, fill: true, tension: 0.25, pointRadius: 0, pointHoverRadius: 4
-          }]
-        },
+        data: { labels: [], datasets: [] },
         options: {
-          responsive: true, maintainAspectRatio: false, animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
           interaction: { intersect: false, mode: 'index' },
-          plugins: { legend: { display: false } },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const raw = ctx.raw;
+                  if (raw && typeof raw === 'object' && raw._ohlc) {
+                    const b = raw._ohlc;
+                    return [
+                      `開盤: ${cfg().prefix}${b.o.toFixed(2)}`,
+                      `最高: ${cfg().prefix}${b.h.toFixed(2)}`,
+                      `最低: ${cfg().prefix}${b.l.toFixed(2)}`,
+                      `收盤: ${cfg().prefix}${b.c.toFixed(2)}`
+                    ];
+                  }
+                  if (Array.isArray(raw)) return null;
+                  return `價格: ${cfg().prefix}${Number(raw).toFixed(2)}`;
+                }
+              }
+            }
+          },
           scales: {
-            x: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', maxTicksLimit: 7, font: { size: 10 } } },
-            y: { position: 'right', grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => cfg().prefix + v.toFixed(2) } }
+            x: {
+              stacked: true,
+              grid: { color: 'rgba(148, 163, 184, 0.08)' },
+              ticks: { color: '#94a3b8', maxTicksLimit: 8, font: { size: 10 } }
+            },
+            y: {
+              position: 'right',
+              grid: { color: 'rgba(148, 163, 184, 0.08)' },
+              ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => cfg().prefix + Number(v).toFixed(2) }
+            }
           }
         }
       });
@@ -672,10 +805,86 @@
       el.chartChange.textContent = `${isUp ? '+' : ''}${pct.toFixed(2)}%`;
       el.chartChange.className = `text-xs font-mono font-semibold px-1.5 py-0.5 rounded ${isUp ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`;
 
-      priceChart.data.labels = cur.history.map(h => h.time);
-      priceChart.data.datasets[0].data = cur.history.map(h => h.price);
-      priceChart.data.datasets[0].borderColor = isUp ? '#10b981' : '#f43f5e';
-      priceChart.data.datasets[0].backgroundColor = isUp ? 'rgba(16, 185, 129, 0.12)' : 'rgba(244, 63, 94, 0.12)';
+      if (currentTimeframe === 'INTRA') {
+        const prices = cur.history.map(h => h.price);
+        const oVal = prices[0] ?? cur.price;
+        const hVal = Math.max(...prices);
+        const lVal = Math.min(...prices);
+
+        el.ohlcTfLabel.textContent = '實時分時曲線';
+        el.ohlcOpen.textContent = fmtMoney(oVal);
+        el.ohlcHigh.textContent = fmtMoney(hVal);
+        el.ohlcLow.textContent = fmtMoney(lVal);
+        el.ohlcClose.textContent = fmtMoney(cur.price);
+
+        priceChart.data.labels = cur.history.map(h => h.time);
+        priceChart.data.datasets = [{
+          type: 'line',
+          label: '分時價格',
+          data: prices,
+          borderColor: isUp ? '#10b981' : '#f43f5e',
+          backgroundColor: isUp ? 'rgba(16, 185, 129, 0.12)' : 'rgba(244, 63, 94, 0.12)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.25,
+          pointRadius: 0,
+          pointHoverRadius: 4
+        }];
+      } else {
+        const kMap = {
+          DAY: { key: 'dayK', title: '日K線 (近45日)' },
+          WEEK: { key: 'weekK', title: '週K線 (近36週)' },
+          YEAR: { key: 'yearK', title: '年K線 (近8年)' }
+        };
+        const info = kMap[currentTimeframe];
+        const bars = cur[info.key] || [];
+        const lastBar = bars[bars.length - 1];
+
+        el.ohlcTfLabel.textContent = info.title;
+        if (lastBar) {
+          el.ohlcOpen.textContent = fmtMoney(lastBar.o);
+          el.ohlcHigh.textContent = fmtMoney(lastBar.h);
+          el.ohlcLow.textContent = fmtMoney(lastBar.l);
+          el.ohlcClose.textContent = fmtMoney(lastBar.c);
+        }
+
+        const bodyColors = bars.map(b => b.c >= b.o ? '#10b981' : '#f43f5e');
+        const wickColors = bars.map(b => b.c >= b.o ? 'rgba(16, 185, 129, 0.7)' : 'rgba(244, 63, 94, 0.7)');
+
+        priceChart.data.labels = bars.map(b => b.label);
+        priceChart.data.datasets = [
+          {
+            type: 'bar',
+            label: 'K線實體',
+            data: bars.map(b => {
+              const lowBody = Math.min(b.o, b.c);
+              const highBody = Math.max(b.o, b.c);
+              const pad = Math.max(0.02, b.c * 0.0012);
+              const arr = highBody - lowBody < pad ? [lowBody, lowBody + pad] : [lowBody, highBody];
+              arr._ohlc = b;
+              return arr;
+            }),
+            backgroundColor: bodyColors,
+            borderColor: bodyColors,
+            borderWidth: 1,
+            barPercentage: currentTimeframe === 'YEAR' ? 0.35 : 0.65,
+            categoryPercentage: 0.85,
+            grouped: false,
+            order: 1
+          },
+          {
+            type: 'bar',
+            label: '上下影線',
+            data: bars.map(b => [b.l, b.h]),
+            backgroundColor: wickColors,
+            borderWidth: 0,
+            barThickness: 2,
+            grouped: false,
+            order: 2
+          }
+        ];
+      }
+
       priceChart.update('none');
     }
 
@@ -756,19 +965,66 @@
       const summary = `【量化研判】${cur.symbol} (${c.name}) 現報 ${fmtMoney(cur.price)}，技術面呈${trendWord}，RSI(14) 約 ${ind.rsi.toFixed(1)}（${rsiWord}）。建議在 ${c.prefix}${buyLow}–${c.prefix}${buyHigh} 附近分批買入，目標看至 ${c.prefix}${takeProfit}，跌破 ${c.prefix}${stopLoss} 嚴格止損。（模擬數據僅供練習，不構成投資建議。）`;
       el.aiSummary.textContent = summary;
 
-      const gKey = el.geminiKeyInput.value.trim();
-      if (gKey) {
-        el.aiSummary.textContent = '✨ 正在連接 Gemini AI 生成深度研報...';
-        try {
-          const prompt = `你是一位${c.name}量化交易顧問。請用簡潔繁體中文（120字內）分析 ${cur.symbol}（現價 ${c.prefix}${cur.price}，昨收 ${c.prefix}${cur.prevClose}，RSI=${ind.rsi.toFixed(1)}，估算波動率=${ind.annualizedVol.toFixed(0)}%），給出風險、買賣點、槓桿與期權建議。`;
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(gKey)}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const provider = el.aiProvider.value;
+      const aiKey = el.aiKeyInput.value.trim();
+      if (!aiKey) return;
+
+      const providerNames = { deepseek: 'DeepSeek AI', openrouter: 'OpenRouter AI', gemini: 'Gemini AI' };
+      el.aiSummary.textContent = `✨ 正在連接 ${providerNames[provider]} 生成深度研報...`;
+
+      const prompt = `你是一位${c.name}量化交易顧問。請用簡潔繁體中文（120字內）分析 ${cur.symbol}（現價 ${c.prefix}${cur.price}，昨收 ${c.prefix}${cur.prevClose}，RSI=${ind.rsi.toFixed(1)}，估算波動率=${ind.annualizedVol.toFixed(0)}%），給出風險、買賣點、槓桿與期權建議。`;
+
+      try {
+        let aiText = '';
+        if (provider === 'deepseek') {
+          const res = await fetch('https://api.deepseek.com/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${aiKey}`
+            },
+            body: JSON.stringify({
+              model: 'deepseek-chat',
+              messages: [{ role: 'user', content: prompt }],
+              max_tokens: 260,
+              temperature: 0.5
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          aiText = data?.choices?.[0]?.message?.content?.trim();
+        } else if (provider === 'openrouter') {
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${aiKey}`,
+              'HTTP-Referer': window.location.href,
+              'X-Title': 'Global Stock AI Simulator'
+            },
+            body: JSON.stringify({
+              model: 'openrouter/auto',
+              messages: [{ role: 'user', content: prompt }],
+              max_tokens: 260
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          aiText = data?.choices?.[0]?.message?.content?.trim();
+        } else {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(aiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
           });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          el.aiSummary.textContent = aiText ? ('✨ [Gemini AI] ' + aiText) : summary;
-        } catch { el.aiSummary.textContent = summary; }
+          aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        }
+
+        el.aiSummary.textContent = aiText ? `✨ [${providerNames[provider]}] ${aiText}` : summary;
+      } catch (err) {
+        el.aiSummary.textContent = `${summary} （${providerNames[provider]} 連線失敗：${err.message}，已自動切換回本地量化分析）`;
       }
     }
 
@@ -799,6 +1055,7 @@
           s.price = +(s.price * gap).toFixed(2);
           s.lastDir = 0;
           s.history = initHistory(s.price, s.volFactor || 0.0045);
+          initStockKlines(s);
         });
       });
 
@@ -837,6 +1094,7 @@
           s.lastDir = s.price > oldPrice ? 1 : (s.price < oldPrice ? -1 : 0);
           s.history.push({ time: timeLabel, price: s.price });
           if (s.history.length > 60) s.history.shift();
+          updateLatestKlineBar(s, s.price);
         });
         checkPendingOrders();
         renderAll();
@@ -887,6 +1145,7 @@
               const tLabel = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
               cur.history.push({ time: tLabel, price: q.c });
               if (cur.history.length > 60) cur.history.shift();
+              updateLatestKlineBar(cur, q.c);
               checkPendingOrders();
               renderAll();
             }
@@ -935,11 +1194,13 @@
                   { time: '昨收', price: s.prevClose },
                   { time: nowLabel, price: s.price }
                 ];
+                initStockKlines(s);
               } else {
                 s.lastDir = q.c > prevPrice ? 1 : (q.c < prevPrice ? -1 : 0);
                 if (q.c !== prevPrice) {
                   s.history.push({ time: nowLabel, price: q.c });
                   if (s.history.length > 60) s.history.shift();
+                  updateLatestKlineBar(s, q.c);
                 }
               }
             }
@@ -967,6 +1228,7 @@
                   stock.price = t.p;
                   stock.history.push({ time: tLabel, price: t.p });
                   if (stock.history.length > 60) stock.history.shift();
+                  updateLatestKlineBar(stock, t.p);
                 }
               });
               updateLiveStatusClock(Math.floor(Date.now() / 1000));
@@ -1147,7 +1409,6 @@
       MARKET_CONFIG.HK.initialCash / FX_RATES_TO_USD.HK +
       MARKET_CONFIG.TW.initialCash / FX_RATES_TO_USD.TW;
 
-    // 之後要連接 Supabase 時，只需在這裡填入你的 Project URL 和 anonKey
     const SUPABASE_CONFIG = {
       url: '',
       anonKey: ''
@@ -1348,6 +1609,7 @@
       } else {
         newStock.history = initHistory(newStock.price, newStock.volFactor);
       }
+      initStockKlines(newStock);
       st.stocks.push(newStock);
       st.customStocks.push({ symbol: newStock.symbol, name: newStock.name, price: newStock.price, prevClose: newStock.prevClose, volFactor: newStock.volFactor });
       saveUserData();
