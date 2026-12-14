@@ -1444,30 +1444,30 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
       };
     }
 
+      let _sbClient = null;
+  function getSbClient() {
+    if (!_sbClient && isSupabaseReady() && window.supabase) {
+      _sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+    return _sbClient;
+  }
+
   async function syncScoreToSupabase() {
-    if (!isSupabaseReady() || !currentUser) return;
+    const sb = getSbClient();
+    if (!sb || !currentUser) return;
     const me = getMyGlobalUsdSummary();
-    const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
     try {
-      const res = await fetch(`${baseUrl}/rest/v1/leaderboard`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_CONFIG.anonKey,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify({
-          user_id: currentUser,
-          display_name: me.name,
-          us_usd: me.usUsd,
-          hk_usd: me.hkUsd,
-          tw_usd: me.twUsd,
-          total_usd: me.totalUsd,
-          roi: me.roi,
-          updated_at: new Date().toISOString()
-        })
+      const { error } = await sb.from('leaderboard').upsert({
+        user_id: currentUser,
+        display_name: me.name,
+        us_usd: me.usUsd,
+        hk_usd: me.hkUsd,
+        tw_usd: me.twUsd,
+        total_usd: me.totalUsd,
+        roi: me.roi,
+        updated_at: new Date().toISOString()
       });
-      if (res.ok && el.lbSyncMsg) {
+      if (!error && el.lbSyncMsg) {
         el.lbSyncMsg.textContent = `已同步至雲端 (${new Date().toLocaleTimeString()})`;
       }
     } catch (err) {
@@ -1476,7 +1476,8 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
   }
 
   async function fetchLeaderboardData() {
-    if (!isSupabaseReady()) {
+    const sb = getSbClient();
+    if (!sb) {
       el.supabaseStatusBadge.textContent = '🟡 本機預覽模式 (待連接 Supabase)';
       el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
       return MOCK_LEADERBOARD_PLAYERS.map(p => {
@@ -1486,18 +1487,18 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
       });
     }
 
-    const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
     try {
-      const res = await fetch(`${baseUrl}/rest/v1/leaderboard?select=*&order=total_usd.desc&limit=50`, {
-        headers: {
-          'apikey': SUPABASE_CONFIG.anonKey
-        }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const rows = await res.json();
+      const { data: rows, error } = await sb
+        .from('leaderboard')
+        .select('*')
+        .order('total_usd', { ascending: false })
+        .limit(50);
+
+      if (error) throw error;
+
       el.supabaseStatusBadge.textContent = '🟢 Supabase 雲端已連線';
       el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-      return rows.map(r => ({
+      return (rows || []).map(r => ({
         user_id: r.user_id,
         name: r.display_name,
         usUsd: Number(r.us_usd),
@@ -1513,6 +1514,7 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
       el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
       return [];
     }
+  }
   }
 
     async function renderLeaderboard() {
