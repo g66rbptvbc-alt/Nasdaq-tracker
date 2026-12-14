@@ -1411,7 +1411,7 @@
       MARKET_CONFIG.TW.initialCash / FX_RATES_TO_USD.TW;
 
     const SUPABASE_URL = 'https://wuqpltmwtklbajbtzjno.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1cXBsdG13dGtsYmFqYnR6am5vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMzIzMzQsImV4cCI6MjExMjYwODMzNH0.duF8fLvx1nJtrjWiiGc218r0S48tF848g1TxLYEQlW8';
+const SUPABASE_ANON_KEY = 'sb_publishable_BUJyAEaAl_8P53mp_8Ma5w_zAQTqjH1';
 
 // 保留原本的物件結構，確保後面原本的程式碼不會壞掉
 const SUPABASE_CONFIG = {
@@ -1444,79 +1444,76 @@ const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
       };
     }
 
-    async function syncScoreToSupabase() {
-      if (!isSupabaseReady() || !currentUser) return;
-      const me = getMyGlobalUsdSummary();
-      const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
-      try {
-        const res = await fetch(`${baseUrl}/rest/v1/leaderboard`, {
-          method: 'POST',
-          headers: {
-            'apikey': SUPABASE_CONFIG.anonKey,
-            'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates'
-          },
-          body: JSON.stringify({
-            user_id: currentUser,
-            display_name: me.name,
-            us_usd: me.usUsd,
-            hk_usd: me.hkUsd,
-            tw_usd: me.twUsd,
-            total_usd: me.totalUsd,
-            roi: me.roi,
-            updated_at: new Date().toISOString()
-          })
-        });
-        if (res.ok && el.lbSyncMsg) {
-          el.lbSyncMsg.textContent = `已同步至雲端 (${new Date().toLocaleTimeString()})`;
+  async function syncScoreToSupabase() {
+    if (!isSupabaseReady() || !currentUser) return;
+    const me = getMyGlobalUsdSummary();
+    const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
+    try {
+      const res = await fetch(`${baseUrl}/rest/v1/leaderboard`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_CONFIG.anonKey,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          user_id: currentUser,
+          display_name: me.name,
+          us_usd: me.usUsd,
+          hk_usd: me.hkUsd,
+          tw_usd: me.twUsd,
+          total_usd: me.totalUsd,
+          roi: me.roi,
+          updated_at: new Date().toISOString()
+        })
+      });
+      if (res.ok && el.lbSyncMsg) {
+        el.lbSyncMsg.textContent = `已同步至雲端 (${new Date().toLocaleTimeString()})`;
+      }
+    } catch (err) {
+      console.warn('Supabase 上傳失敗:', err);
+    }
+  }
+
+  async function fetchLeaderboardData() {
+    if (!isSupabaseReady()) {
+      el.supabaseStatusBadge.textContent = '🟡 本機預覽模式 (待連接 Supabase)';
+      el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      return MOCK_LEADERBOARD_PLAYERS.map(p => {
+        const totalUsd = p.usUsd + p.hkUsd + p.twUsd;
+        const roi = ((totalUsd - INITIAL_TOTAL_USD) / INITIAL_TOTAL_USD) * 100;
+        return { ...p, totalUsd, roi, isMe: false };
+      });
+    }
+
+    const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
+    try {
+      const res = await fetch(`${baseUrl}/rest/v1/leaderboard?select=*&order=total_usd.desc&limit=50`, {
+        headers: {
+          'apikey': SUPABASE_CONFIG.anonKey
         }
-      } catch (err) {
-        console.warn('Supabase 上傳失敗:', err);
-      }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      el.supabaseStatusBadge.textContent = '🟢 Supabase 雲端已連線';
+      el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      return rows.map(r => ({
+        user_id: r.user_id,
+        name: r.display_name,
+        usUsd: Number(r.us_usd),
+        hkUsd: Number(r.hk_usd),
+        twUsd: Number(r.tw_usd),
+        totalUsd: Number(r.total_usd),
+        roi: Number(r.roi),
+        isMe: currentUser && r.user_id === currentUser
+      }));
+    } catch (err) {
+      console.warn('Supabase 讀取失敗:', err);
+      el.supabaseStatusBadge.textContent = '🔴 失敗: ' + (err.message || err);
+      el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+      return [];
     }
-
-    async function fetchLeaderboardData() {
-      if (!isSupabaseReady()) {
-        el.supabaseStatusBadge.textContent = '🟡 本機預覽模式 (待連接 Supabase)';
-        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
-        return MOCK_LEADERBOARD_PLAYERS.map(p => {
-          const totalUsd = p.usUsd + p.hkUsd + p.twUsd;
-          const roi = ((totalUsd - INITIAL_TOTAL_USD) / INITIAL_TOTAL_USD) * 100;
-          return { ...p, totalUsd, roi, isMe: false };
-        });
-      }
-
-      const baseUrl = SUPABASE_CONFIG.url.replace(/\/$/, '');
-      try {
-        const res = await fetch(`${baseUrl}/rest/v1/leaderboard?select=*&order=total_usd.desc&limit=50`, {
-          headers: {
-            'apikey': SUPABASE_CONFIG.anonKey,
-            'Authorization': `Bearer ${SUPABASE_CONFIG.anonKey}`
-          }
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const rows = await res.json();
-        el.supabaseStatusBadge.textContent = '🟢 Supabase 雲端已連線';
-        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-        return rows.map(r => ({
-          user_id: r.user_id,
-          name: r.display_name,
-          usUsd: Number(r.us_usd),
-          hkUsd: Number(r.hk_usd),
-          twUsd: Number(r.tw_usd),
-          totalUsd: Number(r.total_usd),
-          roi: Number(r.roi),
-          isMe: currentUser && r.user_id === currentUser
-        }));
-      } catch (err) {
-        console.warn('Supabase 讀取失敗:', err);
-        el.supabaseStatusBadge.textContent = '🔴 失敗: ' + (err.message || err);
-        el.supabaseStatusBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
-
-        return [];
-      }
-    }
+  }
 
     async function renderLeaderboard() {
       if (isSupabaseReady() && currentUser) await syncScoreToSupabase();
