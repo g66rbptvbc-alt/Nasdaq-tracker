@@ -1410,12 +1410,17 @@
       MARKET_CONFIG.HK.initialCash / FX_RATES_TO_USD.HK +
       MARKET_CONFIG.TW.initialCash / FX_RATES_TO_USD.TW;
 
-    const SUPABASE_CONFIG = {
-      url:'https://wuqpltmwtklbajbtzjno.supabase.co',
-      anonKey:'sb_publishable_BUJyAEaAl_8P53mp_8Ma5w_zAQTqjH1'
-    };
+    const SUPABASE_URL = 'https://wuqpltmwtklbajbtzjno.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_BUJyAEaAl_8P53mp_8Ma5w_zAQTqjH1';
 
-    const isSupabaseReady = () => Boolean(SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey);
+// 保留原本的物件結構，確保後面原本的程式碼不會壞掉
+const SUPABASE_CONFIG = {
+  url: SUPABASE_URL,
+  anonKey: SUPABASE_ANON_KEY
+};
+
+const isSupabaseReady = () => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
 
     const MOCK_LEADERBOARD_PLAYERS = [
       { user_id: 'mock1', name: 'QuantMaster_HK', usUsd: 68420.50, hkUsd: 31250.00, twUsd: 19840.20 },
